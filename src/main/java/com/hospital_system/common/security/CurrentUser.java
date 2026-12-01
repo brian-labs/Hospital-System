@@ -15,4 +15,10 @@ public final class CurrentUser {
     }
     return user;
   }
+
+  public static boolean hasAuthority(String authority) {
+    Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+    return auth != null
+        && auth.getAuthorities().stream().anyMatch(a -> authority.equals(a.getAuthority()));
+  }
 }
