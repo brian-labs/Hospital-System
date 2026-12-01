@@ -13,7 +13,7 @@ public interface StaffRepository extends JpaRepository<Staff, Integer> {
 
   boolean existsByUserId(Integer userId);
 
-  Optional<Staff> nfindByUserId(Integer userId);
+  Optional<Staff> findByUserId(Integer userId);
 
   @Override
   @EntityGraph(attributePaths = {"department", "employeeType", "employmentType"})
