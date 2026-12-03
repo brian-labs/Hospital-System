@@ -92,7 +92,6 @@ public class Patient extends BaseEntity {
     return insuranceId;
   }
 
-  /** MRN and national id are fixed at registration and are not part of an update. */
   public void updateDemographics(
       String fullName,
       LocalDate dateOfBirth,
