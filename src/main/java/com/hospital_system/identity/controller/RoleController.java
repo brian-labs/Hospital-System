@@ -65,7 +65,7 @@ public class RoleController {
 
   @PreAuthorize("hasAuthority('ROLE_WRITE')")
   @PostMapping("/assignments")
-  public ResponseEntity<ApiResponse<StaffRoleService>> assign(
+  public ResponseEntity<ApiResponse<StaffRoleResponse>> assign(
       @Valid @RequestBody AssignRoleRequest request) {
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(ApiResponse.ok(staffRoleService.assignRole(request, CurrentUser.get().staffId())));
