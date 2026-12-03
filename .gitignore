@@ -42,3 +42,4 @@ qodana.yaml
 .env.*
 !.env.example
 *.log
+*.zip
