@@ -11,9 +11,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -81,6 +83,28 @@ public class GlobalExceptionHandler {
         HttpStatus.INTERNAL_SERVER_ERROR,
         "INTERNAL_ERROR",
         "An unexpected error occurred",
+        request,
+        null);
+  }
+
+  @ExceptionHandler(HttpMessageNotReadableException.class)
+  public ResponseEntity<ErrorResponse> handleUnreadable(
+      HttpMessageNotReadableException ex, HttpServletRequest request) {
+    return build(
+        HttpStatus.BAD_REQUEST,
+        "MALFORMED_REQUEST",
+        "The request body is missing, is not valid JSON, or has an invalid value",
+        request,
+        null);
+  }
+
+  @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+  public ResponseEntity<ErrorResponse> handleTypeMismatch(
+      MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
+    return build(
+        HttpStatus.BAD_REQUEST,
+        "INVALID_PARAMETER",
+        "Invalid value for '" + ex.getName() + "'",
         request,
         null);
   }
