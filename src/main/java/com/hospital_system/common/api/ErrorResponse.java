@@ -6,7 +6,7 @@ import java.util.List;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ErrorResponse(
-    OffsetDateTime timesamp,
+    OffsetDateTime timestamp,
     int status,
     String code,
     String message,
