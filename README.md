@@ -6,9 +6,10 @@ A Spring Boot backend for hospital operations: patient care, pharmacy, laborator
 
 ## Status
 
-- **Built:** the relational schema and ERD, eight versioned Flyway migrations, the application foundation (common exception hierarchy and API response types), and the identity and access module: users, roles, permissions and staff-role assignment behind REST controllers, with stateless JWT authentication, role-based access control and domain events for user and role changes.
-- **Verified:** 15 automated tests (JUnit, Mockito and a PostgreSQL-backed repository test). CI rebuilds the database from zero through all migrations and runs the suite on every push and pull request.
-- **In progress:** services and APIs for the remaining modules, starting with HR, followed by payroll settlement and the licence-expiry job.
+- **Built and merged:** the relational schema and ERD, sixteen versioned Flyway migrations, the application foundation (exception hierarchy, response types, validation), and REST APIs for six modules: identity and access, security (stateless JWT, role-based permissions), HR (departments, staff, doctors), patients, outpatient (doctor schedules, appointments, visit notes) and finance (service catalog, invoices, payments).
+- **Working end to end:** register a patient, book an appointment, check in, record the consultation, bill it and take payment, with every step guarded by permissions.
+- **Verified:** unit tests for the business rules of each service (JUnit and Mockito), a PostgreSQL-backed repository test and a security integration test. CI rebuilds the database from zero through all migrations and runs the suite on every push and pull request.
+- **Not built yet:** pharmacy, laboratory, inpatient, audit logging, payroll and attendance, and the web UI. Several decisions below (payroll settlement, leave overlap, the licence-expiry job) describe the intended design for those modules.
 
 ## Architecture
 
@@ -29,20 +30,20 @@ Every failure, including authentication and authorisation failures, goes through
 **1. Rules live where they can be guaranteed.**
 A rule that must hold for every caller and involves a single row is enforced by the database. A rule that depends on other rows or other modules is enforced in the service layer, inside a transaction. Database constraints protect the data from bugs, including ones that haven't been written yet, but they can't express cross-row workflow, and the service layer can't be the only line of defence.
 
-| Database (constraints) | Service layer (transactions) |
-|---|---|
-| Valid staff types, unique employee numbers | Leave overlap and leave balance |
-| One roster entry per staff, shift and date | No rostering during approved leave |
-| Leave end date not before start date | Block new appointments for expired licences |
-| Clock-out not before clock-in | Minimum ward staffing when publishing a roster |
-| One payroll run per month | Disable the login when staff are terminated |
+| Database (constraints)                               | Service layer (transactions)                      |
+| ---------------------------------------------------- | ------------------------------------------------- |
+| Valid staff types, unique employee numbers           | Leave overlap and leave balance                   |
+| One roster entry per staff, shift and date           | No rostering during approved leave                |
+| Leave end date not before start date                 | Block new appointments for expired licences       |
+| Clock-out not before clock-in                        | Minimum ward staffing when publishing a roster    |
+| One payroll run per month                            | Disable the login when staff are terminated       |
 | Net pay = basic + allowances + overtime - deductions | Mark payroll Paid and record the expense together |
 
 **2. Staff is the base table.**
-Every employee has a `Staff` row, and `Doctors` extends it with clinical details. This keeps one person in one place, and staff who never log in simply have no linked user account. *Trade-off:* an extra join on doctor queries, in exchange for a single source of truth for employment, roster and payroll.
+Every employee has a `Staff` row, and `Doctors` extends it with clinical details. This keeps one person in one place, and staff who never log in simply have no linked user account. _Trade-off:_ an extra join on doctor queries, in exchange for a single source of truth for employment, roster and payroll.
 
 **3. Check-then-write rules are serialised, not hoped for.**
-Leave overlap and leave balance are check-then-write, so two concurrent requests for the same person can both pass the check. The service takes a row lock on the staff record inside the transaction, so competing requests for one person queue while other staff are unaffected. Unique constraints remain as the final backstop. *Trade-off:* locks cost some throughput and need a consistent lock order to avoid deadlocks, which is why locking is scoped to one staff record.
+Leave overlap and leave balance are check-then-write, so two concurrent requests for the same person can both pass the check. The service takes a row lock on the staff record inside the transaction, so competing requests for one person queue while other staff are unaffected. Unique constraints remain as the final backstop. _Trade-off:_ locks cost some throughput and need a consistent lock order to avoid deadlocks, which is why locking is scoped to one staff record.
 
 **4. Payroll settlement is a single, retry-safe transaction.**
 Marking a run as Paid updates the run and creates the salaries expense in Finance in one transaction. The status change is conditional (only an open run can be marked Paid), so a retry or a double click cannot record the expense twice. Paid runs are locked, and corrections go into the next run.
@@ -94,9 +95,15 @@ Flyway applies the migrations on startup. Run the tests with `./mvnw verify`.
 - [x] Identity module: users, roles and permissions (REST)
 - [x] JWT authentication and role-based access control
 - [x] CI: build and tests on every push
-- [ ] REST APIs for the remaining modules, starting with HR
-- [ ] Licence-expiry job
-- [ ] Concurrency tests for check-then-write rules
+- [x] HR: departments, staff and doctors
+- [x] Patients: registration, search, MRN generation
+- [x] Outpatient: schedules, appointments, visit notes
+- [x] Finance: service catalog, invoices, payments
+- [ ] Demo seed data
+- [ ] Pharmacy and laboratory
+- [ ] Audit logging
+- [ ] Web UI
+- [ ] Licence-expiry job and concurrency tests for check-then-write rules
 - [ ] Testcontainers for self-contained integration tests
 
 ## Author
