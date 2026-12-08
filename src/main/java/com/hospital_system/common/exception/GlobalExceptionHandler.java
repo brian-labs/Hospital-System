@@ -49,7 +49,7 @@ public class GlobalExceptionHandler {
 
     String constraint = findConstraintName(ex);
     HttpStatus status = HttpStatus.CONFLICT;
-    String code = "DATE_INTEGRITY_VIOLATION";
+    String code = "DATA_INTEGRITY_VIOLATION";
     String message = "The request conflicts with existing data";
 
     if (constraint != null) {
