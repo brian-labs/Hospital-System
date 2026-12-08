@@ -1,0 +1,205 @@
+package com.hospital_system.outpatient.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.hospital_system.common.exception.BusinessRuleException;
+import com.hospital_system.common.exception.ConflictException;
+import com.hospital_system.common.exception.NotFoundException;
+import com.hospital_system.hr.service.DoctorService;
+import com.hospital_system.outpatient.dto.AppointmentResponse;
+import com.hospital_system.outpatient.dto.BookAppointmentRequest;
+import com.hospital_system.outpatient.entity.Appointment;
+import com.hospital_system.outpatient.entity.AppointmentState;
+import com.hospital_system.outpatient.entity.AppointmentStatus;
+import com.hospital_system.outpatient.repository.AppointmentRepository;
+import com.hospital_system.outpatient.repository.AppointmentStatusRepository;
+import com.hospital_system.patient.service.PatientService;
+import java.time.Clock;
+import java.time.DayOfWeek;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+
+@ExtendWith(MockitoExtension.class)
+class AppointmentServiceTest {
+
+  @Mock AppointmentRepository appointmentRepository;
+  @Mock AppointmentStatusRepository statusRepository;
+  @Mock PatientService patientService;
+  @Mock DoctorService doctorService;
+  @Mock ScheduleService scheduleService;
+
+  // "now" is Wednesday 9 December 2026, 08:00
+  private final Clock clock = Clock.fixed(Instant.parse("2026-12-09T08:00:00Z"), ZoneOffset.UTC);
+  private static final LocalDate TODAY = LocalDate.of(2026, 12, 9);
+  private static final LocalDate NEXT_MONDAY = LocalDate.of(2026, 12, 14);
+
+  private AppointmentService service;
+
+  @BeforeEach
+  void setUp() {
+    service =
+        new AppointmentService(
+            appointmentRepository,
+            statusRepository,
+            patientService,
+            doctorService,
+            scheduleService,
+            clock);
+  }
+
+  private static AppointmentStatus status(AppointmentState state) {
+    return new AppointmentStatus(state.name());
+  }
+
+  private static Appointment appointment(AppointmentState state, LocalDate date, String time) {
+    Appointment appointment = new Appointment(1, 2, status(state), date, LocalTime.parse(time));
+    ReflectionTestUtils.setField(appointment, "id", 10);
+    return appointment;
+  }
+
+  private static BookAppointmentRequest request(LocalDate date, String time) {
+    return new BookAppointmentRequest(1, 2, date, LocalTime.parse(time));
+  }
+
+  // ---------- booking ----------
+
+  @Test
+  void book_inThePast_isRejected() {
+    assertThatThrownBy(() -> service.book(request(TODAY, "07:30")))
+        .isInstanceOf(BusinessRuleException.class);
+
+    verify(appointmentRepository, never()).save(any(Appointment.class));
+  }
+
+  @Test
+  void book_notOnTheHourOrHalfHour_isRejected() {
+    assertThatThrownBy(() -> service.book(request(NEXT_MONDAY, "09:10")))
+        .isInstanceOf(BusinessRuleException.class);
+  }
+
+  @Test
+  void book_whenDoctorHasNoAvailableSlot_isRejected() {
+    when(scheduleService.isAvailable(2, DayOfWeek.MONDAY, LocalTime.of(9, 0))).thenReturn(false);
+
+    assertThatThrownBy(() -> service.book(request(NEXT_MONDAY, "09:00")))
+        .isInstanceOf(BusinessRuleException.class);
+
+    verify(appointmentRepository, never()).save(any(Appointment.class));
+  }
+
+  @Test
+  void book_doctorAlreadyBooked_throwsConflict() {
+    when(scheduleService.isAvailable(2, DayOfWeek.MONDAY, LocalTime.of(9, 0))).thenReturn(true);
+    when(appointmentRepository.existsByDoctorIdAndAppointmentDateAndAppointmentTimeAndActiveTrue(
+            2, NEXT_MONDAY, LocalTime.of(9, 0)))
+        .thenReturn(true);
+
+    assertThatThrownBy(() -> service.book(request(NEXT_MONDAY, "09:00")))
+        .isInstanceOf(ConflictException.class);
+
+    verify(appointmentRepository, never()).save(any(Appointment.class));
+  }
+
+  @Test
+  void book_patientAlreadyBooked_throwsConflict() {
+    when(scheduleService.isAvailable(2, DayOfWeek.MONDAY, LocalTime.of(9, 0))).thenReturn(true);
+    when(appointmentRepository.existsByPatientIdAndAppointmentDateAndAppointmentTimeAndActiveTrue(
+            1, NEXT_MONDAY, LocalTime.of(9, 0)))
+        .thenReturn(true);
+
+    assertThatThrownBy(() -> service.book(request(NEXT_MONDAY, "09:00")))
+        .isInstanceOf(ConflictException.class);
+
+    verify(appointmentRepository, never()).save(any(Appointment.class));
+  }
+
+  @Test
+  void book_validRequest_savesABookedActiveAppointment() {
+    when(scheduleService.isAvailable(2, DayOfWeek.MONDAY, LocalTime.of(9, 0))).thenReturn(true);
+    when(statusRepository.findByStatusName("BOOKED"))
+        .thenReturn(Optional.of(status(AppointmentState.BOOKED)));
+    when(appointmentRepository.save(any(Appointment.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    AppointmentResponse response = service.book(request(NEXT_MONDAY, "09:00"));
+
+    assertThat(response.status()).isEqualTo(AppointmentState.BOOKED);
+    assertThat(response.patientId()).isEqualTo(1);
+    assertThat(response.doctorId()).isEqualTo(2);
+  }
+
+  // ---------- status changes ----------
+
+  @Test
+  void changeStatus_unknownAppointment_throwsNotFound() {
+    when(appointmentRepository.findById(99)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.changeStatus(99, AppointmentState.CANCELLED))
+        .isInstanceOf(NotFoundException.class);
+  }
+
+  @Test
+  void changeStatus_bookedStraightToCompleted_isRejected() {
+    when(appointmentRepository.findById(10))
+        .thenReturn(Optional.of(appointment(AppointmentState.BOOKED, TODAY, "10:00")));
+
+    assertThatThrownBy(() -> service.changeStatus(10, AppointmentState.COMPLETED))
+        .isInstanceOf(BusinessRuleException.class);
+  }
+
+  @Test
+  void checkIn_onAnotherDay_isRejected() {
+    when(appointmentRepository.findById(10))
+        .thenReturn(Optional.of(appointment(AppointmentState.BOOKED, NEXT_MONDAY, "10:00")));
+
+    assertThatThrownBy(() -> service.changeStatus(10, AppointmentState.CHECKED_IN))
+        .isInstanceOf(BusinessRuleException.class);
+  }
+
+  @Test
+  void checkIn_onTheAppointmentDay_works() {
+    when(appointmentRepository.findById(10))
+        .thenReturn(Optional.of(appointment(AppointmentState.BOOKED, TODAY, "10:00")));
+    when(statusRepository.findByStatusName("CHECKED_IN"))
+        .thenReturn(Optional.of(status(AppointmentState.CHECKED_IN)));
+
+    AppointmentResponse response = service.changeStatus(10, AppointmentState.CHECKED_IN);
+
+    assertThat(response.status()).isEqualTo(AppointmentState.CHECKED_IN);
+  }
+
+  @Test
+  void noShow_beforeTheAppointmentTime_isRejected() {
+    when(appointmentRepository.findById(10))
+        .thenReturn(Optional.of(appointment(AppointmentState.BOOKED, TODAY, "10:00")));
+
+    assertThatThrownBy(() -> service.changeStatus(10, AppointmentState.NO_SHOW))
+        .isInstanceOf(BusinessRuleException.class);
+  }
+
+  @Test
+  void cancel_freesTheSlot() {
+    Appointment booked = appointment(AppointmentState.BOOKED, NEXT_MONDAY, "09:00");
+    when(appointmentRepository.findById(10)).thenReturn(Optional.of(booked));
+    when(statusRepository.findByStatusName("CANCELLED"))
+        .thenReturn(Optional.of(status(AppointmentState.CANCELLED)));
+
+    service.changeStatus(10, AppointmentState.CANCELLED);
+
+    assertThat(booked.isActive()).isFalse();
+    assertThat(booked.getState()).isEqualTo(AppointmentState.CANCELLED);
+  }
+}
