@@ -7,8 +7,11 @@ import com.hospital_system.hr.service.DoctorService;
 import com.hospital_system.outpatient.dto.ScheduleRequest;
 import com.hospital_system.outpatient.dto.ScheduleResponse;
 import com.hospital_system.outpatient.entity.DoctorSchedule;
+import com.hospital_system.outpatient.entity.ScheduleDay;
 import com.hospital_system.outpatient.entity.ScheduleStatus;
 import com.hospital_system.outpatient.repository.DoctorScheduleRepository;
+import java.time.DayOfWeek;
+import java.time.LocalTime;
 import java.util.Comparator;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -69,6 +72,15 @@ public class ScheduleService {
   @Transactional
   public void delete(Integer scheduleId) {
     scheduleRepository.delete(find(scheduleId));
+  }
+
+  @Transactional(readOnly = true)
+  public boolean isAvailable(Integer doctorId, DayOfWeek day, LocalTime time) {
+    return scheduleRepository.findByDoctorIdAndScheduleDay(doctorId, ScheduleDay.from(day)).stream()
+        .anyMatch(s ->
+            s.getStatus() == ScheduleStatus.AVAILABLE
+                && !time.isBefore(s.getStartTime())
+                && time.isBefore(s.getEndTime()));
   }
 
   private DoctorSchedule find(Integer id) {
