@@ -11,6 +11,7 @@ import com.hospital_system.hr.entity.Staff;
 import com.hospital_system.hr.entity.StaffStatus;
 import com.hospital_system.hr.repository.DoctorRepository;
 import com.hospital_system.hr.repository.StaffRepository;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -71,6 +72,11 @@ public class DoctorService {
     Doctor doctor = find(id);
     doctor.update(request.speciality().trim(), request.consultationFee());
     return DoctorResponse.from(doctor);
+  }
+
+  @Transactional(readOnly = true)
+  public Optional<DoctorResponse> findByStaffId(Integer staffId) {
+    return doctorRepository.findByStaffId(staffId).map(DoctorResponse::from);
   }
 
   private Doctor find(Integer id) {
