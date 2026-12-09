@@ -11,6 +11,21 @@ A Spring Boot backend for hospital operations: patient care, pharmacy, laborator
 - **Verified:** unit tests for the business rules of each service (JUnit and Mockito), a PostgreSQL-backed repository test and a security integration test. CI rebuilds the database from zero through all migrations and runs the suite on every push and pull request.
 - **Not built yet:** pharmacy, laboratory, inpatient, audit logging, payroll and attendance, and the web UI. Several decisions below (payroll settlement, leave overlap, the licence-expiry job) describe the intended design for those modules.
 
+## Running the demo
+
+```bash
+createdb hospital_demo
+export DB_PASSWORD=... JWT_SECRET=...
+SPRING_PROFILES_ACTIVE=demo ./mvnw spring-boot:run
+```
+
+Open <http://localhost:8080/swagger-ui.html> and log in with one of the demo users
+(password `Demo123!`): `admin` (uses `Admin123!`), `reception`, `dr.otieno`, `accountant`.
+
+Demo flow: reception registers a patient and books an appointment, then checks the patient in.
+Dr Otieno records the visit note, which completes the appointment. Reception bills the visit and
+takes payment.
+
 ## Architecture
 
 ![Schema overview](docs/architecture/full.png)
