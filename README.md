@@ -9,7 +9,6 @@ A Spring Boot backend for hospital operations: patient care, pharmacy, laborator
 - **Built and merged:** the relational schema and ERD, sixteen versioned Flyway migrations, the application foundation (exception hierarchy, response types, validation), and REST APIs for six modules: identity and access, security (stateless JWT, role-based permissions), HR (departments, staff, doctors), patients, outpatient (doctor schedules, appointments, visit notes) and finance (service catalog, invoices, payments).
 - **Working end to end:** register a patient, book an appointment, check in, record the consultation, bill it and take payment, with every step guarded by permissions.
 - **Verified:** unit tests for the business rules of each service (JUnit and Mockito), a PostgreSQL-backed repository test and a security integration test. CI rebuilds the database from zero through all migrations and runs the suite on every push and pull request.
-- **Not built yet:** pharmacy, laboratory, inpatient, audit logging, payroll and attendance, and the web UI. Several decisions below (payroll settlement, leave overlap, the licence-expiry job) describe the intended design for those modules.
 
 ## Running the demo
 
@@ -25,6 +24,10 @@ Open <http://localhost:8080/swagger-ui.html> and log in with one of the demo use
 Demo flow: reception registers a patient and books an appointment, then checks the patient in.
 Dr Otieno records the visit note, which completes the appointment. Reception bills the visit and
 takes payment.
+
+## Web UI
+
+cd frontend && cp .env.example .env.local && npm install && npm run dev
 
 ## Architecture
 
@@ -114,10 +117,10 @@ Flyway applies the migrations on startup. Run the tests with `./mvnw verify`.
 - [x] Patients: registration, search, MRN generation
 - [x] Outpatient: schedules, appointments, visit notes
 - [x] Finance: service catalog, invoices, payments
-- [ ] Demo seed data
-- [ ] Pharmacy and laboratory
-- [ ] Audit logging
-- [ ] Web UI
+- [x] Demo seed data
+- [x] Pharmacy and laboratory
+- [x] Audit logging
+- [x] Web UI
 - [ ] Licence-expiry job and concurrency tests for check-then-write rules
 - [ ] Testcontainers for self-contained integration tests
 
