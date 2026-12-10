@@ -31,7 +31,7 @@ cd frontend && cp .env.example .env.local && npm install && npm run dev
 
 ## Architecture
 
-![Schema overview](docs/architecture/full.png)
+![Schema overview](docs/architecture/full.jpg)
 
 Eight modules: Identity, Outpatient, Inpatient, Pharmacy, Laboratory, Finance, HR and System. The full schema is in the [ERD](docs/architecture/full.png).
 
