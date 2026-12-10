@@ -32,6 +32,7 @@ export default function PatientsPage() {
   useEffect(() => {
     if (!session) return;
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     const params = new URLSearchParams({ page: String(page), size: "10" });
     if (query) params.set("q", query);

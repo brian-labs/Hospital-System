@@ -15,6 +15,8 @@ export function useSession(): Session | null {
       router.replace("/login");
       return;
     }
+    // sessionStorage only exists in the browser, so it can only be read after mount
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSession(current);
   }, [router]);
 

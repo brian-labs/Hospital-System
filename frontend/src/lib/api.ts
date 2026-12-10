@@ -33,6 +33,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (response.status === 401 && session) {
     // token expired (they last 60 minutes): send the user back to login
     clearSession();
+    // full reload on purpose: it also drops any in-memory state
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.href = "/login";
   }
 
