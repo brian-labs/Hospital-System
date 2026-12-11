@@ -107,6 +107,9 @@ function AppointmentsView({ session }: { session: Session }) {
   }, [page, date, reloadKey]);
 
   const canWrite = session.permissions.includes("APPOINTMENT_WRITE");
+  const canRecordNotes = session.permissions.includes("VISITNOTE_WRITE");
+  const canReadNotes = session.permissions.includes("VISITNOTE_READ");
+  const showActions = canWrite || canRecordNotes || canReadNotes;
 
   async function changeStatus(appointment: Appointment, action: StatusAction) {
     if (action.confirm && !window.confirm(action.confirm)) return;
@@ -181,7 +184,7 @@ function AppointmentsView({ session }: { session: Session }) {
               <TableHead>Patient</TableHead>
               <TableHead>Doctor</TableHead>
               <TableHead>Status</TableHead>
-              {canWrite && <TableHead>Actions</TableHead>}
+              {showActions && <TableHead>Actions</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -205,20 +208,37 @@ function AppointmentsView({ session }: { session: Session }) {
                   <TableCell>
                     <Badge variant={badge.variant}>{badge.label}</Badge>
                   </TableCell>
-                  {canWrite && (
+                  {showActions && (
                     <TableCell>
                       <div className="flex gap-2">
-                        {actions.map((action) => (
-                          <Button
-                            key={action.target}
-                            size="sm"
-                            variant={action.variant}
-                            disabled={busyId === appointment.appointmentId}
-                            onClick={() => changeStatus(appointment, action)}
+                        {canWrite &&
+                          actions.map((action) => (
+                            <Button
+                              key={action.target}
+                              size="sm"
+                              variant={action.variant}
+                              disabled={busyId === appointment.appointmentId}
+                              onClick={() => changeStatus(appointment, action)}
+                            >
+                              {action.label}
+                            </Button>
+                          ))}
+                        {appointment.status === "CHECKED_IN" && canRecordNotes && (
+                          <Link
+                            href={`/appointments/${appointment.appointmentId}/visit-note`}
+                            className={buttonVariants({ size: "sm" })}
                           >
-                            {action.label}
-                          </Button>
-                        ))}
+                            Record note
+                          </Link>
+                        )}
+                        {appointment.status === "COMPLETED" && canReadNotes && (
+                          <Link
+                            href={`/appointments/${appointment.appointmentId}/visit-note`}
+                            className={buttonVariants({ size: "sm", variant: "outline" })}
+                          >
+                            View note
+                          </Link>
+                        )}
                       </div>
                     </TableCell>
                   )}
@@ -227,14 +247,14 @@ function AppointmentsView({ session }: { session: Session }) {
             })}
             {data && data.content.length === 0 && (
               <TableRow>
-                <TableCell colSpan={canWrite ? 6 : 5} className="text-muted-foreground">
+                <TableCell colSpan={showActions ? 6 : 5} className="text-muted-foreground">
                   No appointments {date ? `on ${date}` : "found"}
                 </TableCell>
               </TableRow>
             )}
             {!data && !error && (
               <TableRow>
-                <TableCell colSpan={canWrite ? 6 : 5} className="text-muted-foreground">
+                <TableCell colSpan={showActions ? 6 : 5} className="text-muted-foreground">
                   Loading...
                 </TableCell>
               </TableRow>

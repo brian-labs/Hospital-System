@@ -98,3 +98,23 @@ export type BookAppointmentRequest = {
   appointmentDate: string;
   appointmentTime: string;
 };
+
+export type VisitNote = {
+  visitNoteId: number;
+  appointmentId: number;
+  patientId: number;
+  doctorId: number;
+  /** ISO instant, e.g. 2026-12-11T08:30:00Z */
+  visitDate: string;
+  chiefComplaint: string;
+  symptoms: string;
+  diagnosis: string;
+  treatmentPlan: string | null;
+};
+
+export type CreateVisitNoteRequest = {
+  chiefComplaint: string;
+  symptoms: string;
+  diagnosis: string;
+  treatmentPlan: string | null;
+};
