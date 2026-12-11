@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
@@ -17,11 +18,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { api } from "@/lib/api";
+import { api, ApiRequestError } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { useDoctors, usePatientLookup } from "@/lib/lookups";
 import { hhmm, todayIso } from "@/lib/slots";
-import type { Appointment, AppointmentState, PageResponse } from "@/lib/types";
+import type { Appointment, AppointmentState, Invoice, PageResponse } from "@/lib/types";
 import type { Session } from "@/lib/session";
 import { useSession } from "@/lib/useSession";
 
@@ -75,6 +76,7 @@ export default function AppointmentsPage() {
 }
 
 function AppointmentsView({ session }: { session: Session }) {
+  const router = useRouter();
   const [date, setDate] = useState(() => todayIso());
   const [page, setPage] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
@@ -109,7 +111,8 @@ function AppointmentsView({ session }: { session: Session }) {
   const canWrite = session.permissions.includes("APPOINTMENT_WRITE");
   const canRecordNotes = session.permissions.includes("VISITNOTE_WRITE");
   const canReadNotes = session.permissions.includes("VISITNOTE_READ");
-  const showActions = canWrite || canRecordNotes || canReadNotes;
+  const canInvoice = session.permissions.includes("INVOICE_WRITE");
+  const showActions = canWrite || canRecordNotes || canReadNotes || canInvoice;
 
   async function changeStatus(appointment: Appointment, action: StatusAction) {
     if (action.confirm && !window.confirm(action.confirm)) return;
@@ -124,6 +127,23 @@ function AppointmentsView({ session }: { session: Session }) {
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
+      setBusyId(null);
+    }
+  }
+  async function createInvoice(appointment: Appointment) {
+    setBusyId(appointment.appointmentId);
+    try {
+      const invoice = await api<Invoice>(
+        `/api/invoices/from-appointment/${appointment.appointmentId}`,
+        { method: "POST" },
+      );
+      toast.success("Invoice created");
+      router.push(`/invoices/${invoice.invoiceId}`);
+    } catch (e) {
+      const alreadyBilled = e instanceof ApiRequestError && e.status === 409;
+      toast.error(alreadyBilled ? `${errorMessage(e)}. Find it under Invoices.` : errorMessage(e));
+    } finally {
+      // Next keeps this page alive when you navigate away, so always release the button
       setBusyId(null);
     }
   }
@@ -239,7 +259,16 @@ function AppointmentsView({ session }: { session: Session }) {
                             View note
                           </Link>
                         )}
-                      </div>
+                        {appointment.status === "COMPLETED" && canInvoice && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busyId === appointment.appointmentId}
+                            onClick={() => createInvoice(appointment)}
+                          >
+                            Create invoice
+                          </Button>
+                        )}                     </div>
                     </TableCell>
                   )}
                 </TableRow>
