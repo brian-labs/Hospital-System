@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { AppShell } from "@/components/app-shell";
 import { ErrorAlert } from "@/components/error-alert";
 import { Badge } from "@/components/ui/badge";
@@ -21,10 +22,29 @@ import type { PageResponse, Patient } from "@/lib/types";
 import { useSession } from "@/lib/useSession";
 
 export default function PatientsPage() {
+  // useSearchParams needs a Suspense boundary
+  return (
+    <Suspense>
+      <PatientsList />
+    </Suspense>
+  );
+}
+
+function PatientsList() {
   const session = useSession();
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
+  const urlQuery = useSearchParams().get("q") ?? "";
+  const [search, setSearch] = useState(urlQuery);
+  const [query, setQuery] = useState(urlQuery);
   const [page, setPage] = useState(0);
+  const [lastUrlQuery, setLastUrlQuery] = useState(urlQuery);
+
+  // a search from the top bar changes the URL while this page stays mounted
+  if (urlQuery !== lastUrlQuery) {
+    setLastUrlQuery(urlQuery);
+    setSearch(urlQuery);
+    setQuery(urlQuery);
+    setPage(0);
+  }
   const [data, setData] = useState<PageResponse<Patient> | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(false);
