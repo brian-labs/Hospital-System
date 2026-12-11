@@ -118,3 +118,61 @@ export type CreateVisitNoteRequest = {
   diagnosis: string;
   treatmentPlan: string | null;
 };
+
+export type InvoiceState = "UNPAID" | "PARTIALLY_PAID" | "PAID" | "CANCELLED";
+
+export type InvoiceItem = {
+  invoiceItemId: number;
+  serviceId: number | null;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  subtotal: number;
+};
+
+export type Invoice = {
+  invoiceId: number;
+  patientId: number;
+  appointmentId: number | null;
+  invoiceDate: string;
+  items: InvoiceItem[];
+  totalAmount: number;
+  discountAmount: number;
+  taxAmount: number;
+  netAmount: number;
+  status: InvoiceState;
+};
+
+export type InvoiceSummary = {
+  invoiceId: number;
+  patientId: number;
+  invoiceDate: string;
+  netAmount: number;
+  status: InvoiceState;
+};
+
+export type Payment = {
+  paymentId: number;
+  invoiceId: number;
+  paymentDate: string;
+  amountPaid: number;
+  paymentMethod: string;
+  transactionReference: string | null;
+  invoiceStatus: InvoiceState;
+  balance: number;
+};
+
+export type InvoiceStatement = {
+  invoiceId: number;
+  patientId: number;
+  netAmount: number;
+  amountPaid: number;
+  balance: number;
+  status: InvoiceState;
+  payments: Payment[];
+};
+
+export type PaymentMethod = {
+  paymentMethodId: number;
+  methodName: string;
+};
