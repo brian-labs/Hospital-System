@@ -51,3 +51,50 @@ export type RegisterPatientRequest = {
   emergencyContact: string;
   nationalId: string;
 };
+
+
+export type Doctor = {
+  doctorId: number;
+  staffId: number;
+  employeeId: string;
+  fullName: string;
+  speciality: string;
+  consultationFee: number;
+  staffStatus: string;
+};
+
+export type ScheduleDay =
+  | "MONDAY"
+  | "TUESDAY"
+  | "WEDNESDAY"
+  | "THURSDAY"
+  | "FRIDAY"
+  | "SATURDAY"
+  | "SUNDAY";
+
+export type Schedule = {
+  scheduleId: number;
+  doctorId: number;
+  scheduleDay: ScheduleDay;
+  startTime: string;
+  endTime: string;
+  status: "AVAILABLE" | "UNAVAILABLE" | "ON_LEAVE";
+};
+
+export type AppointmentState = "BOOKED" | "CHECKED_IN" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
+
+export type Appointment = {
+  appointmentId: number;
+  patientId: number;
+  doctorId: number;
+  appointmentDate: string;
+  appointmentTime: string;
+  status: AppointmentState;
+};
+
+export type BookAppointmentRequest = {
+  patientId: number;
+  doctorId: number;
+  appointmentDate: string;
+  appointmentTime: string;
+};
