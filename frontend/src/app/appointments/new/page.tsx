@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { ErrorAlert } from "@/components/error-alert";
@@ -23,6 +24,15 @@ import type { Appointment, PageResponse, Patient, Schedule } from "@/lib/types";
 import { useSession } from "@/lib/useSession";
 
 export default function BookAppointmentPage() {
+  // useSearchParams needs a Suspense boundary
+  return (
+    <Suspense fallback={null}>
+      <BookAppointmentForm />
+    </Suspense>
+  );
+}
+
+function BookAppointmentForm() {
   const session = useSession();
   const ready = session !== null;
   const { doctors, error: doctorsError } = useDoctors(ready);
@@ -42,6 +52,23 @@ export default function BookAppointmentPage() {
   const [submitError, setSubmitError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [booked, setBooked] = useState<Appointment | null>(null);
+
+  // coming from a patient's page: /appointments/new?patientId=7 selects that patient
+  const presetPatientId = useSearchParams().get("patientId");
+  useEffect(() => {
+    if (!ready || !presetPatientId) return;
+    let cancelled = false;
+    api<Patient>(`/api/patients/${presetPatientId}`)
+      .then((loaded) => {
+        if (!cancelled) setPatient(loaded);
+      })
+      .catch(() => {
+        // the patient can still be searched for by hand
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, presetPatientId]);
 
   // Free slots for the chosen doctor and date: schedule blocks minus appointments already taken.
   useEffect(() => {

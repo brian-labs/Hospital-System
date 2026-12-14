@@ -126,7 +126,11 @@ function PatientsList() {
             {data?.content.map((patient) => (
               <TableRow key={patient.patientId}>
                 <TableCell className="font-mono">{patient.mrn}</TableCell>
-                <TableCell className="font-medium">{patient.fullName}</TableCell>
+                <TableCell className="font-medium">
+                  <Link href={`/patients/${patient.patientId}`} className="hover:underline">
+                    {patient.fullName}
+                  </Link>
+                </TableCell>
                 <TableCell>{patient.age}</TableCell>
                 <TableCell>
                   <Badge variant="secondary">{patient.gender}</Badge>
