@@ -52,6 +52,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
       error.details ?? [],
     );
   }
+ // 204 No Content (for example deleting a schedule block) has no body to parse
+  if (response.status === 204) return undefined as T; 
 
   const body = (await response.json()) as ApiResponse<T>;
   return body.data;

@@ -9,6 +9,8 @@ import java.util.List;
 public record InvoiceResponse(
     Integer invoiceId,
     Integer patientId,
+    String patientName,
+    String patientMrn,
     Integer appointmentId,
     Instant invoiceDate,
     List<InvoiceItemResponse> items,
@@ -18,10 +20,17 @@ public record InvoiceResponse(
     BigDecimal netAmount,
     InvoiceState status) {
 
+  /** Without the patient's name; used where the caller already knows the patient. */
   public static InvoiceResponse from(Invoice i) {
+    return from(i, null, null);
+  }
+
+  public static InvoiceResponse from(Invoice i, String patientName, String patientMrn) {
     return new InvoiceResponse(
         i.getId(),
         i.getPatientId(),
+        patientName,
+        patientMrn,
         i.getAppointmentId(),
         i.getInvoiceDate(),
         i.getItems().stream().map(InvoiceItemResponse::from).toList(),

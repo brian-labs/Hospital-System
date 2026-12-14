@@ -49,14 +49,12 @@ export const navigation: NavGroup[] = [
         href: "/doctors",
         icon: Stethoscope,
         permission: "DOCTOR_READ",
-        soon: true,
       },
       {
         label: "Schedules",
         href: "/schedules",
         icon: CalendarClock,
         permission: "SCHEDULE_READ",
-        soon: true,
       },
     ],
   },
@@ -68,7 +66,6 @@ export const navigation: NavGroup[] = [
         href: "/invoices",
         icon: ReceiptText,
         permission: "INVOICE_READ",
-        soon: true,
       },
       {
         label: "Service catalog",

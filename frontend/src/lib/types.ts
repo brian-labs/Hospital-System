@@ -72,15 +72,35 @@ export type ScheduleDay =
   | "SATURDAY"
   | "SUNDAY";
 
+export type ScheduleStatus = "AVAILABLE" | "UNAVAILABLE" | "ON_LEAVE";
+
 export type Schedule = {
   scheduleId: number;
   doctorId: number;
   scheduleDay: ScheduleDay;
   startTime: string;
   endTime: string;
-  status: "AVAILABLE" | "UNAVAILABLE" | "ON_LEAVE";
+  status: ScheduleStatus;
 };
 
+export type ScheduleRequest = {
+  scheduleDay: ScheduleDay;
+  /** HH:mm */
+  startTime: string;
+  /** HH:mm */
+  endTime: string;
+};
+
+export type CreateDoctorRequest = {
+  staffId: number;
+  speciality: string;
+  consultationFee: number;
+};
+
+export type UpdateDoctorRequest = {
+  speciality: string;
+  consultationFee: number;
+};
 export type AppointmentState = "BOOKED" | "CHECKED_IN" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
 
 export type Appointment = {
@@ -133,6 +153,8 @@ export type InvoiceItem = {
 export type Invoice = {
   invoiceId: number;
   patientId: number;
+  patientName: string | null;
+  patientMrn: string | null;
   appointmentId: number | null;
   invoiceDate: string;
   items: InvoiceItem[];
@@ -146,6 +168,8 @@ export type Invoice = {
 export type InvoiceSummary = {
   invoiceId: number;
   patientId: number;
+  patientName: string | null;
+  patientMrn: string | null;
   invoiceDate: string;
   netAmount: number;
   status: InvoiceState;
@@ -175,4 +199,43 @@ export type InvoiceStatement = {
 export type PaymentMethod = {
   paymentMethodId: number;
   methodName: string;
+};
+
+export type StaffStatus = "ACTIVE" | "INACTIVE" | "TERMINATED" | "SUSPENDED";
+
+export type StaffMember = {
+  staffId: number;
+  userId: number | null;
+  employeeId: string;
+  firstName: string;
+  lastName: string;
+  employeeType: string;
+  employmentType: string;
+  jobTitle: string;
+  departmentId: number;
+  departmentName: string;
+  hireDate: string;
+  status: StaffStatus;
+  /** null for users without STAFF_SALARY_READ */
+  salary: number | null;
+};
+
+export type CreateStaffRequest = {
+  employeeId: string;
+  firstName: string;
+  lastName: string;
+  employeeTypeId: number;
+  employmentTypeId: number;
+  jobTitle: string;
+  departmentId: number;
+  hireDate: string;
+  salary: number;
+};
+
+export type Lookup = { id: number; name: string };
+
+export type Department = {
+  departmentId: number;
+  departmentName: string;
+  headOfDepartment: number | null;
 };
