@@ -5,6 +5,7 @@ import com.hospital_system.common.api.PageResponse;
 import com.hospital_system.finance.dto.CreateInvoiceRequest;
 import com.hospital_system.finance.dto.InvoiceResponse;
 import com.hospital_system.finance.dto.InvoiceSummaryResponse;
+import com.hospital_system.finance.entity.InvoiceState;
 import com.hospital_system.finance.service.InvoiceService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
@@ -56,11 +57,12 @@ public class InvoiceController {
 
   @PreAuthorize("hasAuthority('INVOICE_READ')")
   @GetMapping
-  public ApiResponse<PageResponse<InvoiceSummaryResponse>> listForPatient(
-      @RequestParam Integer patientId,
+  public ApiResponse<PageResponse<InvoiceSummaryResponse>> list(
+      @RequestParam(required = false) Integer patientId,
+      @RequestParam(required = false) InvoiceState status,
       @PageableDefault(size = 20, sort = "invoiceDate", direction = Sort.Direction.DESC)
           Pageable pageable) {
-    return ApiResponse.ok(PageResponse.from(invoiceService.listForPatient(patientId, pageable)));
+    return ApiResponse.ok(PageResponse.from(invoiceService.list(patientId, status, pageable)));
   }
 
   @PreAuthorize("hasAuthority('INVOICE_WRITE')")

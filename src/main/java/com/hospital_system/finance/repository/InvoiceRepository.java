@@ -18,8 +18,19 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Integer> {
   @EntityGraph(attributePaths = {"status", "items"})
   Optional<Invoice> findWithDetailsById(Integer id);
 
+  @Override
+  @EntityGraph(attributePaths = "status")
+  Page<Invoice> findAll(Pageable pageable);
+
   @EntityGraph(attributePaths = "status")
   Page<Invoice> findByPatientId(Integer patientId, Pageable pageable);
+
+  @EntityGraph(attributePaths = "status")
+  Page<Invoice> findByStatusStatusName(String statusName, Pageable pageable);
+
+  @EntityGraph(attributePaths = "status")
+  Page<Invoice> findByPatientIdAndStatusStatusName(
+      Integer patientId, String statusName, Pageable pageable);
 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select i from Invoice i where i.id = :id")

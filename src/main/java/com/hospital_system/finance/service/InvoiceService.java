@@ -20,12 +20,15 @@ import com.hospital_system.hr.service.DoctorService;
 import com.hospital_system.outpatient.dto.AppointmentResponse;
 import com.hospital_system.outpatient.entity.AppointmentState;
 import com.hospital_system.outpatient.service.AppointmentService;
+import com.hospital_system.patient.dto.PatientResponse;
 import com.hospital_system.patient.service.PatientService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -89,13 +92,41 @@ public class InvoiceService {
 
   @Transactional(readOnly = true)
   public InvoiceResponse get(Integer id) {
-    return InvoiceResponse.from(findWithDetails(id));
+    Invoice invoice = findWithDetails(id);
+    PatientResponse patient = patientService.get(invoice.getPatientId());
+    return InvoiceResponse.from(invoice, patient.fullName(), patient.mrn());
   }
 
   @Transactional(readOnly = true)
-  public Page<InvoiceSummaryResponse> listForPatient(Integer patientId, Pageable pageable) {
-    patientService.get(patientId);
-    return invoiceRepository.findByPatientId(patientId, pageable).map(InvoiceSummaryResponse::from);
+  public Page<InvoiceSummaryResponse> list(
+      Integer patientId, InvoiceState status, Pageable pageable) {
+    if (patientId != null) {
+      patientService.get(patientId);
+    }
+
+    Page<Invoice> page;
+    if (patientId != null && status != null) {
+      page =
+          invoiceRepository.findByPatientIdAndStatusStatusName(patientId, status.name(), pageable);
+    } else if (patientId != null) {
+      page = invoiceRepository.findByPatientId(patientId, pageable);
+    } else if (status != null) {
+      page = invoiceRepository.findByStatusStatusName(status.name(), pageable);
+    } else {
+      page = invoiceRepository.findAll(pageable);
+    }
+
+    // one query for all the names on this page, so billing staff need no patient permission
+    Map<Integer, PatientResponse> patients =
+        patientService.getAllById(
+            page.getContent().stream().map(Invoice::getPatientId).collect(Collectors.toSet()));
+    return page.map(invoice -> {
+      PatientResponse patient = patients.get(invoice.getPatientId());
+      return InvoiceSummaryResponse.from(
+          invoice,
+          patient == null ? null : patient.fullName(),
+          patient == null ? null : patient.mrn());
+    });
   }
 
   @Transactional

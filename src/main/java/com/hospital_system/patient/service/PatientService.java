@@ -12,6 +12,9 @@ import com.hospital_system.patient.event.PatientRegistered;
 import com.hospital_system.patient.repository.PatientRepository;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -61,6 +64,13 @@ public class PatientService {
   @Transactional(readOnly = true)
   public PatientResponse get(Integer id) {
     return toResponse(find(id));
+  }
+
+  @Transactional(readOnly = true)
+  public Map<Integer, PatientResponse> getAllById(Collection<Integer> ids) {
+    LocalDate today = LocalDate.now(clock);
+    return patientRepository.findAllById(ids).stream()
+        .collect(Collectors.toMap(Patient::getId, p -> PatientResponse.from(p, today)));
   }
 
   @Transactional(readOnly = true)
