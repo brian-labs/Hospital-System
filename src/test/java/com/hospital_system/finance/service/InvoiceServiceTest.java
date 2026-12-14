@@ -9,9 +9,11 @@ import static org.mockito.Mockito.when;
 
 import com.hospital_system.common.exception.BusinessRuleException;
 import com.hospital_system.common.exception.ConflictException;
+import com.hospital_system.common.exception.NotFoundException;
 import com.hospital_system.finance.dto.CreateInvoiceRequest;
 import com.hospital_system.finance.dto.InvoiceItemRequest;
 import com.hospital_system.finance.dto.InvoiceResponse;
+import com.hospital_system.finance.dto.InvoiceSummaryResponse;
 import com.hospital_system.finance.entity.BillableService;
 import com.hospital_system.finance.entity.Invoice;
 import com.hospital_system.finance.entity.InvoiceState;
@@ -25,6 +27,8 @@ import com.hospital_system.hr.service.DoctorService;
 import com.hospital_system.outpatient.dto.AppointmentResponse;
 import com.hospital_system.outpatient.entity.AppointmentState;
 import com.hospital_system.outpatient.service.AppointmentService;
+import com.hospital_system.patient.dto.PatientResponse;
+import com.hospital_system.patient.entity.Gender;
 import com.hospital_system.patient.service.PatientService;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -33,12 +37,17 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -194,5 +203,75 @@ class InvoiceServiceTest {
     when(invoiceRepository.findByIdForUpdate(9)).thenReturn(Optional.of(partlyPaid));
 
     assertThatThrownBy(() -> service.cancel(9)).isInstanceOf(BusinessRuleException.class);
+  }
+
+  // ---------- listing invoices ----------
+
+  private Invoice unpaidInvoiceFor(Integer patientId) {
+    return new Invoice(
+        patientId,
+        null,
+        Instant.now(clock),
+        new BigDecimal("0.00"),
+        new InvoiceStatus("UNPAID"),
+        List.of(
+            new com.hospital_system.finance.entity.InvoiceItem(
+                null, "Dressing", 1, new BigDecimal("300.00"))));
+  }
+
+  private static PatientResponse patient(Integer id, String mrn, String name) {
+    return new PatientResponse(
+        id,
+        mrn,
+        name,
+        LocalDate.of(1990, 4, 12),
+        36,
+        Gender.FEMALE,
+        "0712345678",
+        "Jane Mwangi",
+        "12345678",
+        null);
+  }
+
+  @Test
+  void list_withoutFilters_returnsEveryInvoiceWithThePatientsNameAndMrn() {
+    Pageable pageable = PageRequest.of(0, 20);
+    when(invoiceRepository.findAll(pageable))
+        .thenReturn(new PageImpl<>(List.of(unpaidInvoiceFor(1)), pageable, 1));
+    when(patientService.getAllById(any()))
+        .thenReturn(Map.of(1, patient(1, "MRN-000001", "Wanjiru Mwangi")));
+
+    Page<InvoiceSummaryResponse> result = service.list(null, null, pageable);
+
+    assertThat(result.getContent()).hasSize(1);
+    assertThat(result.getContent().get(0).patientName()).isEqualTo("Wanjiru Mwangi");
+    assertThat(result.getContent().get(0).patientMrn()).isEqualTo("MRN-000001");
+    assertThat(result.getContent().get(0).status()).isEqualTo(InvoiceState.UNPAID);
+    verify(patientService, never()).get(any());
+  }
+
+  @Test
+  void list_byStatus_asksTheRepositoryForThatStatusOnly() {
+    Pageable pageable = PageRequest.of(0, 20);
+    when(invoiceRepository.findByStatusStatusName("UNPAID", pageable))
+        .thenReturn(new PageImpl<>(List.of(unpaidInvoiceFor(1)), pageable, 1));
+    when(patientService.getAllById(any()))
+        .thenReturn(Map.of(1, patient(1, "MRN-000001", "Wanjiru Mwangi")));
+
+    Page<InvoiceSummaryResponse> result = service.list(null, InvoiceState.UNPAID, pageable);
+
+    assertThat(result.getTotalElements()).isEqualTo(1);
+    verify(invoiceRepository, never()).findAll(any(Pageable.class));
+  }
+
+  @Test
+  void list_forAPatientThatDoesNotExist_isRejectedBeforeAnyQuery() {
+    Pageable pageable = PageRequest.of(0, 20);
+    when(patientService.get(99)).thenThrow(new NotFoundException("Patient", 99));
+
+    assertThatThrownBy(() -> service.list(99, null, pageable))
+        .isInstanceOf(NotFoundException.class);
+
+    verify(invoiceRepository, never()).findByPatientId(any(), any());
   }
 }

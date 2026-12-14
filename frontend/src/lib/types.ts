@@ -133,6 +133,8 @@ export type InvoiceItem = {
 export type Invoice = {
   invoiceId: number;
   patientId: number;
+  patientName: string | null;
+  patientMrn: string | null;
   appointmentId: number | null;
   invoiceDate: string;
   items: InvoiceItem[];
@@ -146,6 +148,8 @@ export type Invoice = {
 export type InvoiceSummary = {
   invoiceId: number;
   patientId: number;
+  patientName: string | null;
+  patientMrn: string | null;
   invoiceDate: string;
   netAmount: number;
   status: InvoiceState;

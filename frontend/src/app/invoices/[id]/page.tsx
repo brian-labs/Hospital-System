@@ -29,7 +29,6 @@ import {
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { dateTime, money } from "@/lib/format";
-import { usePatientLookup } from "@/lib/lookups";
 import type { Session } from "@/lib/session";
 import type { Invoice, InvoiceStatement, PaymentMethod } from "@/lib/types";
 import { useSession } from "@/lib/useSession";
@@ -66,9 +65,6 @@ function InvoiceView({ session, invoiceId }: { session: Session; invoiceId: numb
   const [reference, setReference] = useState("");
   const [payError, setPayError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-
-  const patients = usePatientLookup(invoice ? [invoice.patientId] : [], true);
-  const patient = invoice ? patients[invoice.patientId] : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -160,7 +156,12 @@ function InvoiceView({ session, invoiceId }: { session: Session; invoiceId: numb
     <AppShell session={session}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Invoice #{invoiceId}</h1>
-        <div className="flex gap-2">
+        <div className="flex gap-2 print:hidden">
+          {invoice && (
+            <Button variant="outline" onClick={() => window.print()}>
+              Print
+            </Button>
+          )}
           {canWriteInvoice && invoice?.status === "UNPAID" && (
             <Button variant="outline" onClick={cancelInvoice}>
               Cancel invoice
@@ -181,10 +182,12 @@ function InvoiceView({ session, invoiceId }: { session: Session; invoiceId: numb
             <CardContent className="flex flex-wrap items-center justify-between gap-2 pt-6">
               <div>
                 <div className="font-medium">
-                  {patient ? patient.fullName : `Patient #${invoice.patientId}`}
+                  {invoice.patientName ?? `Patient #${invoice.patientId}`}
                 </div>
-                {patient && (
-                  <div className="font-mono text-xs text-muted-foreground">{patient.mrn}</div>
+                {invoice.patientMrn && (
+                  <div className="font-mono text-xs text-muted-foreground">
+                    {invoice.patientMrn}
+                  </div>
                 )}
               </div>
               <div className="flex items-center gap-3 text-sm text-muted-foreground">
@@ -267,7 +270,7 @@ function InvoiceView({ session, invoiceId }: { session: Session; invoiceId: numb
           )}
 
           {canPay && statement && payable && (
-            <Card className="bg-background">
+            <Card className="bg-background print:hidden">
               <CardHeader>
                 <CardTitle>Record payment</CardTitle>
               </CardHeader>
