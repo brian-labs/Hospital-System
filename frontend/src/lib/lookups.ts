@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import type { Doctor, PageResponse, Patient } from "./types";
 
- /** All doctors, loaded once. Used for dropdowns and to show names next to ids. */
+/** All doctors, loaded once. Used for dropdowns and to show names next to ids. */
 export function useDoctors(enabled: boolean): {
   doctors: Doctor[];
   error: unknown;
@@ -16,19 +16,22 @@ export function useDoctors(enabled: boolean): {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    if (!enabled) return;   let cancelled = false;
+    if (!enabled) return;
+    let cancelled = false;
     api<PageResponse<Doctor>>("/api/doctors?size=100")
       .then((page) => {
         if (!cancelled) setDoctors(page.content);
       })
       .catch((e) => {
         if (!cancelled) setError(e);
+      })
+      .finally(() => {
+        if (!cancelled) setLoaded(true);
       });
     return () => {
       cancelled = true;
     };
   }, [enabled]);
-
   return { doctors, error, loaded };
 }
 
