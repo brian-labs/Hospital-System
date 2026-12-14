@@ -64,7 +64,6 @@ const quickActions: QuickAction[] = [
     href: "/invoices",
     icon: CreditCard,
     permission: "PAYMENT_WRITE",
-    soon: true,
   },
 ];
 
