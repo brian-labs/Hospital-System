@@ -75,7 +75,7 @@ export default function LoginPage() {
         userName: result.userName,
         permissions: result.permissions,
       });
-      router.replace("/patients");
+      router.replace("/dashboard");
     } catch (e) {
       setError(e);
     }

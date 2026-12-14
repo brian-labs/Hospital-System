@@ -8,5 +8,5 @@ npm install
 npm run dev                  # http://localhost:3000
 ```
 
-Screens so far: login, patient list and search, patient registration.
+Screens: login, dashboard, patients (list, search, register), appointments (list, booking, check-in, cancel, no-show), visit notes, invoices and payments.
 Permissions from the login response only show or hide actions; the API enforces them.
