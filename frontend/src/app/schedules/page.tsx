@@ -41,6 +41,9 @@ function SchedulesView({ session }: { session: Session }) {
 
   const canWrite = session.permissions.includes("SCHEDULE_WRITE");
   const canRegister = session.permissions.includes("DOCTOR_WRITE");
+  
+  const canSeeBookings = session.permissions.includes("APPOINTMENT_READ");
+  const canSeePatients = session.permissions.includes("PATIENT_READ");
 
   // an explicit choice wins, then ?doctorId=, then the only doctor if there is just one
   const selectedId =
@@ -91,8 +94,15 @@ function SchedulesView({ session }: { session: Session }) {
           )}
         </div>
       )}
-
-      {doctor && <ScheduleEditor key={doctor.doctorId} doctorId={doctor.doctorId} canWrite={canWrite} />}
+           {doctor && (
+        <ScheduleEditor
+          key={doctor.doctorId}
+          doctorId={doctor.doctorId}
+          canWrite={canWrite}
+          showBookings={canSeeBookings}
+          showPatientNames={canSeePatients}
+        />
+      )}
     </AppShell>
   );
 }
