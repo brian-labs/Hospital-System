@@ -18,15 +18,42 @@ import {
 } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
-import { dayLabel, overlapsExisting, SCHEDULE_STATUSES, WEEK } from "@/lib/schedule";
-import { hhmm } from "@/lib/slots";
-import type { Schedule, ScheduleDay, ScheduleRequest, ScheduleStatus } from "@/lib/types";
+import { usePatientLookup } from "@/lib/lookups";
+import {
+  bookingsInBlock,
+  dayLabel,
+  isUpcoming,
+  overlapsExisting,
+  SCHEDULE_STATUSES,
+  WEEK,
+} from "@/lib/schedule";
+import { hhmm, todayIso } from "@/lib/slots";
+import type {
+  Appointment,
+  PageResponse,
+  Schedule,
+  ScheduleDay,
+  ScheduleRequest,
+  ScheduleStatus,
+} from "@/lib/types";
 
 /**
  * A doctor's weekly working hours. Read-only unless canWrite is set.
+ * With showBookings, each block also lists the upcoming appointments inside it, so a
+ * change to the block is made knowing who is booked. showPatientNames adds their names.
  * Render it with key={doctorId} so switching doctor starts from a clean state.
  */
-export function ScheduleEditor({ doctorId, canWrite }: { doctorId: number; canWrite: boolean }) {
+export function ScheduleEditor({
+  doctorId,
+  canWrite,
+  showBookings = false,
+  showPatientNames = false,
+}: {
+  doctorId: number;
+  canWrite: boolean;
+  showBookings?: boolean;
+  showPatientNames?: boolean;
+}) {
   const [schedules, setSchedules] = useState<Schedule[] | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -54,6 +81,37 @@ export function ScheduleEditor({ doctorId, canWrite }: { doctorId: number; canWr
       cancelled = true;
     };
   }, [doctorId, reloadKey]);
+
+  // upcoming appointments of this doctor (the API has no "from date" filter, so filter here)
+  const [upcoming, setUpcoming] = useState<Appointment[]>([]);
+  useEffect(() => {
+    if (!showBookings) return;
+    let cancelled = false;
+    api<PageResponse<Appointment>>(`/api/appointments?doctorId=${doctorId}&size=200`)
+      .then((page) => {
+        const today = todayIso();
+        if (!cancelled) setUpcoming(page.content.filter((a) => isUpcoming(a, today)));
+      })
+      .catch(() => {
+        // bookings are extra information: the schedule itself still works without them
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [doctorId, showBookings]);
+
+  const patients = usePatientLookup(
+    upcoming.map((a) => a.patientId),
+    showBookings && showPatientNames,
+  );
+
+  function bookedWarning(block: Schedule): string | null {
+    const count = bookingsInBlock(upcoming, block).length;
+    if (count === 0) return null;
+    return `${count} upcoming appointment${count === 1 ? " is" : "s are"} booked in this block. ${
+      count === 1 ? "It stays" : "They stay"
+    } booked.`;
+  }
 
   function toggleDay(day: ScheduleDay) {
     setDays((current) =>
@@ -106,6 +164,10 @@ export function ScheduleEditor({ doctorId, canWrite }: { doctorId: number; canWr
 
   async function changeStatus(block: Schedule, status: ScheduleStatus) {
     if (status === block.status) return;
+    const warning = status === "AVAILABLE" ? null : bookedWarning(block);
+    if (warning && !window.confirm(`${warning} Mark the block ${statusLabel(status).toLowerCase()} anyway?`)) {
+      return;
+    }
     setBusyId(block.scheduleId);
     try {
       await api<Schedule>(`/api/schedules/${block.scheduleId}/status`, {
@@ -123,9 +185,8 @@ export function ScheduleEditor({ doctorId, canWrite }: { doctorId: number; canWr
 
   async function remove(block: Schedule) {
     const label = `${dayLabel(block.scheduleDay)} ${hhmm(block.startTime)} - ${hhmm(block.endTime)}`;
-    if (
-      !window.confirm(`Remove ${label}? Appointments already booked in this block are not cancelled.`)
-    ) {
+    const warning = bookedWarning(block) ?? "Appointments already booked in this block are not cancelled.";
+    if (!window.confirm(`Remove ${label}? ${warning}`)) {
       return;
     }
     setBusyId(block.scheduleId);
@@ -165,48 +226,78 @@ export function ScheduleEditor({ doctorId, canWrite }: { doctorId: number; canWr
                     {blocks.length === 0 && (
                       <p className="text-sm text-muted-foreground">Not working</p>
                     )}
-                    {blocks.map((block) => (
-                      <div key={block.scheduleId} className="flex flex-wrap items-center gap-3">
-                        <span className="font-mono text-sm">
-                          {hhmm(block.startTime)} - {hhmm(block.endTime)}
-                        </span>
-                        {canWrite ? (
-                          <Select
-                            value={block.status}
-                            disabled={busyId === block.scheduleId}
-                            onValueChange={(value) => changeStatus(block, value as ScheduleStatus)}
-                          >
-                            <SelectTrigger
-                              size="sm"
-                              aria-label={`Status of ${dayLabel(day)} ${hhmm(block.startTime)}`}
-                            >
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {SCHEDULE_STATUSES.map((status) => (
-                                <SelectItem key={status} value={status}>
-                                  {statusLabel(status)}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        ) : (
-                          <StatusBadge status={block.status} />
-                        )}
-                        {canWrite && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Remove ${dayLabel(day)} ${hhmm(block.startTime)}`}
-                            disabled={busyId === block.scheduleId}
-                            onClick={() => remove(block)}
-                          >
-                            <Trash2 aria-hidden />
-                          </Button>
-                        )}
-                      </div>
-                    ))}
+                    {blocks.map((block) => {
+                      const booked = showBookings ? bookingsInBlock(upcoming, block) : [];
+                      return (
+                        <div key={block.scheduleId} className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-3">
+                            <span className="font-mono text-sm">
+                              {hhmm(block.startTime)} - {hhmm(block.endTime)}
+                            </span>
+                            {canWrite ? (
+                              <Select
+                                value={block.status}
+                                disabled={busyId === block.scheduleId}
+                                onValueChange={(value) => changeStatus(block, value as ScheduleStatus)}
+                              >
+                                <SelectTrigger
+                                  size="sm"
+                                  aria-label={`Status of ${dayLabel(day)} ${hhmm(block.startTime)}`}
+                                >
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {SCHEDULE_STATUSES.map((status) => (
+                                    <SelectItem key={status} value={status}>
+                                      {statusLabel(status)}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            ) : (
+                              <StatusBadge status={block.status} />
+                            )}
+                            {canWrite && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={`Remove ${dayLabel(day)} ${hhmm(block.startTime)}`}
+                                disabled={busyId === block.scheduleId}
+                                onClick={() => remove(block)}
+                              >
+                                <Trash2 aria-hidden />
+                              </Button>
+                            )}
+                            {showBookings && (
+                              <span
+                                className={
+                                  booked.length > 0
+                                    ? "text-sm font-medium text-teal-700"
+                                    : "text-sm text-muted-foreground"
+                                }
+                              >
+                                {booked.length > 0 ? `${booked.length} booked` : "No bookings"}
+                              </span>
+                            )}
+                          </div>
+                          {booked.length > 0 && (
+                            <ul className="space-y-0.5 pl-1 text-xs text-muted-foreground">
+                              {booked.slice(0, 4).map((a) => {
+                                const name = patients[a.patientId]?.fullName;
+                                return (
+                                  <li key={a.appointmentId}>
+                                    {bookingDate(a.appointmentDate)} · {hhmm(a.appointmentTime)}
+                                    {name ? ` · ${name}` : ""}
+                                  </li>
+                                );
+                              })}
+                              {booked.length > 4 && <li>+ {booked.length - 4} more</li>}
+                            </ul>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </li>
               );
@@ -284,4 +375,13 @@ export function ScheduleEditor({ doctorId, canWrite }: { doctorId: number; canWr
       </CardContent>
     </Card>
   );
+}
+
+/** "2026-12-14" -> "Mon 14 Dec" */
+function bookingDate(isoDate: string): string {
+  return new Date(`${isoDate}T00:00:00`).toLocaleDateString("en-KE", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
 }

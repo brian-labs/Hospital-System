@@ -178,7 +178,13 @@ function DoctorView({ session, doctorId }: { session: Session; doctorId: number 
       )}
 
       {doctor && canReadSchedules && (
-        <ScheduleEditor key={doctor.doctorId} doctorId={doctor.doctorId} canWrite={canWriteSchedules} />
+              <ScheduleEditor
+          key={doctor.doctorId}
+          doctorId={doctor.doctorId}
+          canWrite={canWriteSchedules}
+          showBookings={session.permissions.includes("APPOINTMENT_READ")}
+          showPatientNames={session.permissions.includes("PATIENT_READ")}
+        />
       )}
     </AppShell>
   );
