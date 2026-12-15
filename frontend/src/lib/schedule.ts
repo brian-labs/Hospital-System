@@ -1,5 +1,4 @@
 import { hhmm } from "./slots";
-import type { Schedule, ScheduleDay, ScheduleStatus } from "./types";
 import type { Appointment, Schedule, ScheduleDay, ScheduleStatus } from "./types";
 
 /** Monday first: the order a clinic thinks of its week. */
