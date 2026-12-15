@@ -269,3 +269,36 @@ export type StaffRole = {
   validTo: string | null;
   assignedBy: number | null;
 };
+
+export type UserAccount = {
+  userId: number;
+  userName: string;
+  userEmail: string;
+  active: boolean;
+  createdAt: string;
+};
+
+export type CreateUserRequest = {
+  userName: string;
+  userEmail: string;
+  password: string;
+};
+
+export type Role = {
+  roleId: number;
+  roleName: string;
+  roleDescription: string | null;
+  /** permission codes, for example INVOICE_READ */
+  permissions: string[];
+};
+
+export type CreateRoleRequest = {
+  roleName: string;
+  roleDescription: string;
+};
+
+export type Permission = {
+  permissionId: number;
+  permissionCode: string;
+  permissionDescription: string | null;
+};
