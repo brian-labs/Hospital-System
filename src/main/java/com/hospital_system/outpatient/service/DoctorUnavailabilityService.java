@@ -20,12 +20,17 @@ public class DoctorUnavailabilityService {
   private final DoctorUnavailabilityRepository repository;
   private final DoctorService doctorService;
   private final Clock clock;
+  private final AppointmentReschedulingService reschedulingService;
 
   public DoctorUnavailabilityService(
-      DoctorUnavailabilityRepository repository, DoctorService doctorService, Clock clock) {
+      DoctorUnavailabilityRepository repository,
+      DoctorService doctorService,
+      Clock clock,
+      AppointmentReschedulingService reschedulingService) {
     this.repository = repository;
     this.doctorService = doctorService;
     this.clock = clock;
+    this.reschedulingService = reschedulingService;
   }
 
   @Transactional
@@ -50,6 +55,8 @@ public class DoctorUnavailabilityService {
                 request.startTime(),
                 request.endTime(),
                 request.reason()));
+
+    reschedulingService.markAffectedByUnavailability(saved);
 
     return DoctorUnavailabilityResponse.from(saved);
   }
