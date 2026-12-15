@@ -19,6 +19,7 @@ import com.hospital_system.outpatient.entity.AppointmentState;
 import com.hospital_system.outpatient.entity.AppointmentStatus;
 import com.hospital_system.outpatient.repository.AppointmentRepository;
 import com.hospital_system.outpatient.repository.AppointmentStatusRepository;
+import com.hospital_system.outpatient.repository.DoctorUnavailabilityRepository;
 import com.hospital_system.patient.service.PatientService;
 import java.time.Clock;
 import java.time.DayOfWeek;
@@ -48,6 +49,7 @@ class AppointmentServiceTest {
   @Mock DoctorService doctorService;
   @Mock ScheduleService scheduleService;
   @Mock InvoiceRepository invoiceRepository;
+  @Mock DoctorUnavailabilityRepository unavailabilityRepository;
 
   // "now" is Wednesday 9 December 2026, 08:00
   private final Clock clock = Clock.fixed(Instant.parse("2026-12-09T08:00:00Z"), ZoneOffset.UTC);
@@ -66,7 +68,8 @@ class AppointmentServiceTest {
             doctorService,
             scheduleService,
             clock,
-            invoiceRepository);
+            invoiceRepository,
+            unavailabilityRepository);
   }
 
   private static AppointmentStatus status(AppointmentState state) {
