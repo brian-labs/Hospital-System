@@ -9,3 +9,10 @@ export function money(value: number): string {
 export function dateTime(iso: string): string {
   return new Date(iso).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" });
 }
+
+
+/** A calendar date like "2024-03-15" from the API, shown as "15 Mar 2024" (no time zone shift). */
+export function dateOnly(iso: string): string {
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("en-KE", { dateStyle: "medium" });
+}

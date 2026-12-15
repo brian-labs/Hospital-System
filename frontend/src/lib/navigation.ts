@@ -79,20 +79,18 @@ export const navigation: NavGroup[] = [
   {
     label: "Administration",
     items: [
-      { label: "Staff", href: "/staff", icon: UserCog, permission: "STAFF_READ", soon: true },
+      { label: "Staff", href: "/staff", icon: UserCog, permission: "STAFF_READ",  },
       {
         label: "Departments",
         href: "/departments",
         icon: Building2,
         permission: "DEPARTMENT_READ",
-        soon: true,
       },
       {
         label: "Users & roles",
         href: "/users",
         icon: ShieldCheck,
         permission: "USER_READ",
-        soon: true,
       },
     ],
   },
