@@ -31,12 +31,12 @@ class ScheduleServiceTest {
 
   @Mock DoctorScheduleRepository scheduleRepository;
   @Mock DoctorService doctorService;
-
+  @Mock AppointmentReschedulingService reschedulingService;
   private ScheduleService service;
 
   @BeforeEach
   void setUp() {
-    service = new ScheduleService(scheduleRepository, doctorService);
+    service = new ScheduleService(scheduleRepository, doctorService, reschedulingService);
   }
 
   private static DoctorSchedule slot(ScheduleDay day, String start, String end) {

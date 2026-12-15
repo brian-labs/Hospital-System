@@ -22,10 +22,15 @@ public class ScheduleService {
 
   private final DoctorScheduleRepository scheduleRepository;
   private final DoctorService doctorService;
+  private final AppointmentReschedulingService reschedulingService;
 
-  public ScheduleService(DoctorScheduleRepository scheduleRepository, DoctorService doctorService) {
+  public ScheduleService(
+      DoctorScheduleRepository scheduleRepository,
+      DoctorService doctorService,
+      AppointmentReschedulingService reschedulingService) {
     this.scheduleRepository = scheduleRepository;
     this.doctorService = doctorService;
+    this.reschedulingService = reschedulingService;
   }
 
   @Transactional
@@ -74,17 +79,27 @@ public class ScheduleService {
           "Cannot reactivate this slot because it overlaps another available slot");
     }
 
+    boolean becomingUnavailable =
+        schedule.getStatus() == ScheduleStatus.AVAILABLE && status != ScheduleStatus.AVAILABLE;
+
     schedule.changeStatus(status);
+
+    if (becomingUnavailable) {
+      reschedulingService.markAffectedBySchedule(schedule);
+    }
 
     return ScheduleResponse.from(schedule);
   }
 
   @Transactional
   public void delete(Integer scheduleId) {
+
     DoctorSchedule schedule = find(scheduleId);
 
-    // Soft removal: preserve the schedule record and its history.
-    schedule.changeStatus(ScheduleStatus.UNAVAILABLE);
+    if (schedule.getStatus() == ScheduleStatus.AVAILABLE) {
+      schedule.changeStatus(ScheduleStatus.UNAVAILABLE);
+      reschedulingService.markAffectedBySchedule(schedule);
+    }
   }
 
   @Transactional(readOnly = true)
