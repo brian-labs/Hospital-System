@@ -113,4 +113,57 @@ class ScheduleServiceTest {
 
     verify(scheduleRepository, never()).delete(any(DoctorSchedule.class));
   }
+
+  @Test
+  void add_overlappingUnavailableSlot_isAllowed() {
+    DoctorSchedule unavailable = slot(ScheduleDay.MONDAY, "08:00", "12:00");
+
+    unavailable.changeStatus(ScheduleStatus.UNAVAILABLE);
+
+    when(scheduleRepository.findByDoctorIdAndScheduleDay(1, ScheduleDay.MONDAY))
+        .thenReturn(List.of(unavailable));
+
+    when(scheduleRepository.save(any(DoctorSchedule.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    ScheduleResponse response = service.add(1, request(ScheduleDay.MONDAY, "09:00", "13:00"));
+
+    assertThat(response.status()).isEqualTo(ScheduleStatus.AVAILABLE);
+  }
+
+  @Test
+  void changeStatus_reactivatingOverlappingSlot_throwsConflict() {
+    DoctorSchedule existing = slot(ScheduleDay.MONDAY, "08:00", "12:00");
+
+    DoctorSchedule unavailable = slot(ScheduleDay.MONDAY, "10:00", "14:00");
+
+    unavailable.changeStatus(ScheduleStatus.UNAVAILABLE);
+
+    when(scheduleRepository.findById(2)).thenReturn(Optional.of(unavailable));
+
+    when(scheduleRepository.findByDoctorIdAndScheduleDay(1, ScheduleDay.MONDAY))
+        .thenReturn(List.of(existing, unavailable));
+
+    assertThatThrownBy(() -> service.changeStatus(2, ScheduleStatus.AVAILABLE))
+        .isInstanceOf(ConflictException.class);
+
+    assertThat(unavailable.getStatus()).isEqualTo(ScheduleStatus.UNAVAILABLE);
+  }
+
+  @Test
+  void changeStatus_reactivatingNonOverlappingSlot_succeeds() {
+    DoctorSchedule existing = slot(ScheduleDay.MONDAY, "08:00", "12:00");
+
+    DoctorSchedule unavailable = slot(ScheduleDay.MONDAY, "13:00", "17:00");
+
+    unavailable.changeStatus(ScheduleStatus.UNAVAILABLE);
+
+    when(scheduleRepository.findById(2)).thenReturn(Optional.of(unavailable));
+
+    when(scheduleRepository.findByDoctorIdAndScheduleDay(1, ScheduleDay.MONDAY))
+        .thenReturn(List.of(existing, unavailable));
+
+    ScheduleResponse response = service.changeStatus(2, ScheduleStatus.AVAILABLE);
+
+    assertThat(response.status()).isEqualTo(ScheduleStatus.AVAILABLE);
+  }
 }

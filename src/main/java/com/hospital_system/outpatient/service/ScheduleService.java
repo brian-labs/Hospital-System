@@ -30,30 +30,26 @@ public class ScheduleService {
 
   @Transactional
   public ScheduleResponse add(Integer doctorId, ScheduleRequest request) {
-    if (!request.endTime().isAfter(request.startTime())) {
-      throw new BusinessRuleException("End time must be after start time");
-    }
-    doctorService.get(doctorId); // throws NotFoundException for an unknown doctor
+    validateTimeRange(request.startTime(), request.endTime());
+    doctorService.get(doctorId);
 
-    boolean overlaps =
-        scheduleRepository.findByDoctorIdAndScheduleDay(doctorId, request.scheduleDay()).stream()
-            .anyMatch(s ->
-                request.startTime().isBefore(s.getEndTime())
-                    && s.getStartTime().isBefore(request.endTime()));
-    if (overlaps) {
-      throw new ConflictException("This slot overlaps another slot for the same doctor and day");
+    if (hasOverlap(doctorId, request.scheduleDay(), request.startTime(), request.endTime(), null)) {
+      throw new ConflictException(
+          "This slot overlaps another available slot for the same doctor and day");
     }
 
     DoctorSchedule saved =
         scheduleRepository.save(
             new DoctorSchedule(
                 doctorId, request.scheduleDay(), request.startTime(), request.endTime()));
+
     return ScheduleResponse.from(saved);
   }
 
   @Transactional(readOnly = true)
   public List<ScheduleResponse> list(Integer doctorId) {
     doctorService.get(doctorId);
+
     return scheduleRepository.findByDoctorId(doctorId).stream()
         .sorted(
             Comparator.comparing(DoctorSchedule::getScheduleDay)
@@ -64,24 +60,62 @@ public class ScheduleService {
 
   @Transactional
   public ScheduleResponse changeStatus(Integer scheduleId, ScheduleStatus status) {
+
     DoctorSchedule schedule = find(scheduleId);
+
+    if (status == ScheduleStatus.AVAILABLE
+        && hasOverlap(
+            schedule.getDoctorId(),
+            schedule.getScheduleDay(),
+            schedule.getStartTime(),
+            schedule.getEndTime(),
+            schedule)) {
+      throw new ConflictException(
+          "Cannot reactivate this slot because it overlaps another available slot");
+    }
+
     schedule.changeStatus(status);
+
     return ScheduleResponse.from(schedule);
   }
 
   @Transactional
   public void delete(Integer scheduleId) {
     DoctorSchedule schedule = find(scheduleId);
+
+    // Soft removal: preserve the schedule record and its history.
     schedule.changeStatus(ScheduleStatus.UNAVAILABLE);
   }
 
   @Transactional(readOnly = true)
   public boolean isAvailable(Integer doctorId, DayOfWeek day, LocalTime time) {
+
     return scheduleRepository.findByDoctorIdAndScheduleDay(doctorId, ScheduleDay.from(day)).stream()
-        .anyMatch(s ->
-            s.getStatus() == ScheduleStatus.AVAILABLE
-                && !time.isBefore(s.getStartTime())
-                && time.isBefore(s.getEndTime()));
+        .anyMatch(schedule ->
+            schedule.getStatus() == ScheduleStatus.AVAILABLE
+                && !time.isBefore(schedule.getStartTime())
+                && time.isBefore(schedule.getEndTime()));
+  }
+
+  private boolean hasOverlap(
+      Integer doctorId,
+      ScheduleDay day,
+      LocalTime startTime,
+      LocalTime endTime,
+      DoctorSchedule excludedSchedule) {
+
+    return scheduleRepository.findByDoctorIdAndScheduleDay(doctorId, day).stream()
+        .filter(schedule -> schedule.getStatus() == ScheduleStatus.AVAILABLE)
+        .filter(schedule -> schedule != excludedSchedule)
+        .anyMatch(schedule ->
+            startTime.isBefore(schedule.getEndTime()) && schedule.getStartTime().isBefore(endTime));
+  }
+
+  private void validateTimeRange(LocalTime startTime, LocalTime endTime) {
+
+    if (!endTime.isAfter(startTime)) {
+      throw new BusinessRuleException("End time must be after start time");
+    }
   }
 
   private DoctorSchedule find(Integer id) {

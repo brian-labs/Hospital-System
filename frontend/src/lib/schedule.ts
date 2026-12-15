@@ -19,11 +19,8 @@ export function dayLabel(day: ScheduleDay): string {
   return day.charAt(0) + day.slice(1).toLowerCase();
 }
 
-/**
- * Same rule as the backend: two blocks on the same day overlap when each starts before
- * the other ends. Times are zero-padded HH:mm, so comparing them as text is correct.
- * The backend stays the authority; this only gives an earlier, clearer message.
- */
+
+
 export function overlapsExisting(
   schedules: Schedule[],
   day: ScheduleDay,
@@ -31,10 +28,13 @@ export function overlapsExisting(
   end: string,
 ): boolean {
   return schedules.some(
-    (s) => s.scheduleDay === day && start < hhmm(s.endTime) && hhmm(s.startTime) < end,
+    (s) =>
+      s.scheduleDay === day &&
+      s.status === "AVAILABLE" &&
+      start < hhmm(s.endTime) &&
+      hhmm(s.startTime) < end,
   );
 }
-
 /** "2026-12-14" -> MONDAY (the date is read as a calendar date, not shifted by time zone). */
 export function dayOfDate(isoDate: string): ScheduleDay {
   const jsDay = new Date(`${isoDate}T00:00:00`).getDay(); // 0 = Sunday
