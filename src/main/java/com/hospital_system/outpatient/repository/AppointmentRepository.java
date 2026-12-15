@@ -3,6 +3,7 @@ package com.hospital_system.outpatient.repository;
 import com.hospital_system.outpatient.entity.Appointment;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -44,4 +45,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Intege
   @EntityGraph(attributePaths = "status")
   Page<Appointment> findByDoctorIdAndPatientIdAndAppointmentDate(
       Integer doctorId, Integer patientId, LocalDate date, Pageable pageable);
+
+  @EntityGraph(attributePaths = "status")
+  List<Appointment> findByDoctorIdAndAppointmentDateGreaterThanEqualAndActiveTrue(
+      Integer doctorId, LocalDate date);
 }
