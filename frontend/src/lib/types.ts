@@ -257,3 +257,15 @@ export type UpdateServiceRequest = {
   category: string;
   unitPrice: number;
 };
+
+
+export type StaffRole = {
+  staffRoleId: number;
+  staffId: number;
+  roleId: number;
+  roleName: string;
+  departmentId: number | null;
+  validFrom: string;
+  validTo: string | null;
+  assignedBy: number | null;
+};
