@@ -54,7 +54,10 @@ public class AppointmentController {
       @RequestParam(required = false) Integer doctorId,
       @RequestParam(required = false) Integer patientId,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-      @PageableDefault(size = 20, sort = "appointmentDate", direction = Sort.Direction.ASC)
+      @PageableDefault(
+              size = 20,
+              sort = {"appointmentDate", "appointmentTime"},
+              direction = Sort.Direction.ASC)
           Pageable pageable) {
     return ApiResponse.ok(
         PageResponse.from(appointmentService.list(doctorId, patientId, date, pageable)));
