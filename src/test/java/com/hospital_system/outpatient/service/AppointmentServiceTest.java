@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import com.hospital_system.common.exception.BusinessRuleException;
 import com.hospital_system.common.exception.ConflictException;
 import com.hospital_system.common.exception.NotFoundException;
+import com.hospital_system.finance.repository.InvoiceRepository;
 import com.hospital_system.hr.service.DoctorService;
 import com.hospital_system.outpatient.dto.AppointmentResponse;
 import com.hospital_system.outpatient.dto.BookAppointmentRequest;
@@ -46,6 +47,7 @@ class AppointmentServiceTest {
   @Mock PatientService patientService;
   @Mock DoctorService doctorService;
   @Mock ScheduleService scheduleService;
+  @Mock InvoiceRepository invoiceRepository;
 
   // "now" is Wednesday 9 December 2026, 08:00
   private final Clock clock = Clock.fixed(Instant.parse("2026-12-09T08:00:00Z"), ZoneOffset.UTC);
@@ -63,7 +65,8 @@ class AppointmentServiceTest {
             patientService,
             doctorService,
             scheduleService,
-            clock);
+            clock,
+            invoiceRepository);
   }
 
   private static AppointmentStatus status(AppointmentState state) {

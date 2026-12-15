@@ -15,6 +15,7 @@ import com.hospital_system.outpatient.dto.ScheduleRequest;
 import com.hospital_system.outpatient.dto.ScheduleResponse;
 import com.hospital_system.outpatient.entity.DoctorSchedule;
 import com.hospital_system.outpatient.entity.ScheduleDay;
+import com.hospital_system.outpatient.entity.ScheduleStatus;
 import com.hospital_system.outpatient.repository.DoctorScheduleRepository;
 import java.time.LocalTime;
 import java.util.List;
@@ -98,5 +99,18 @@ class ScheduleServiceTest {
     when(scheduleRepository.findById(77)).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> service.delete(77)).isInstanceOf(NotFoundException.class);
+  }
+
+  @Test
+  void delete_existingSchedule_marksItUnavailable() {
+    DoctorSchedule schedule = slot(ScheduleDay.MONDAY, "09:00", "12:00");
+
+    when(scheduleRepository.findById(1)).thenReturn(Optional.of(schedule));
+
+    service.delete(1);
+
+    assertThat(schedule.getStatus()).isEqualTo(ScheduleStatus.UNAVAILABLE);
+
+    verify(scheduleRepository, never()).delete(any(DoctorSchedule.class));
   }
 }

@@ -78,7 +78,7 @@ export default function AppointmentsPage() {
 
 function AppointmentsView({ session }: { session: Session }) {
   const router = useRouter();
-  const [date, setDate] = useState(() => todayIso());
+  const [date, setDate] = useState("");
   const [page, setPage] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
   const [data, setData] = useState<PageResponse<Appointment> | null>(null);
@@ -280,16 +280,31 @@ function AppointmentsView({ session }: { session: Session }) {
                           </Link>
                         )}
                         {appointment.status === "COMPLETED" && canInvoice && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={busyId === appointment.appointmentId}
-                            onClick={() => createInvoice(appointment)}
-                          >
-                            Create invoice
-                          </Button>
-                        )}
-                      </div>
+  appointment.invoiceId !== null ? (
+    <Link
+      href={`/invoices/${appointment.invoiceId}`}
+      className={buttonVariants({ size: "sm", variant: "outline" })}
+    >
+      View invoice
+      {appointment.invoiceStatus === "PAID"
+        ? " · Paid"
+        : appointment.invoiceStatus === "PARTIALLY_PAID"
+          ? " · Partially paid"
+          : appointment.invoiceStatus === "CANCELLED"
+            ? " · Cancelled"
+            : " · Unpaid"}
+    </Link>
+  ) : (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={busyId === appointment.appointmentId}
+      onClick={() => createInvoice(appointment)}
+    >
+      Create invoice
+    </Button>
+  )
+)}                     </div>
                     </TableCell>
                   )}
                 </TableRow>

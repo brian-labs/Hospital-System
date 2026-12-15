@@ -110,6 +110,8 @@ export type Appointment = {
   appointmentDate: string;
   appointmentTime: string;
   status: AppointmentState;
+  invoiceId: number | null;
+  invoiceStatus: InvoiceState | null;
 };
 
 export type BookAppointmentRequest = {

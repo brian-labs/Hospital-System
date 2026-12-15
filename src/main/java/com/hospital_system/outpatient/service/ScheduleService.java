@@ -71,7 +71,8 @@ public class ScheduleService {
 
   @Transactional
   public void delete(Integer scheduleId) {
-    scheduleRepository.delete(find(scheduleId));
+    DoctorSchedule schedule = find(scheduleId);
+    schedule.changeStatus(ScheduleStatus.UNAVAILABLE);
   }
 
   @Transactional(readOnly = true)

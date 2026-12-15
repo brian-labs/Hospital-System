@@ -2,6 +2,8 @@ package com.hospital_system.finance.repository;
 
 import com.hospital_system.finance.entity.Invoice;
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -35,4 +37,7 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Integer> {
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select i from Invoice i where i.id = :id")
   Optional<Invoice> findByIdForUpdate(@Param("id") Integer id);
+
+  @EntityGraph(attributePaths = "status")
+  List<Invoice> findByAppointmentIdIn(Collection<Integer> appointmentIds);
 }

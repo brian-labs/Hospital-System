@@ -36,8 +36,16 @@ export default function StaffPage() {
 function StaffPageRoute() {
   const session = useSession();
   const fromUrl = useSearchParams().get("departmentId") ?? "";
+
   if (!session) return null;
-  return <StaffList session={session} initialDepartment={fromUrl} />;
+
+  return (
+    <StaffList
+      key={fromUrl}
+      session={session}
+      initialDepartment={fromUrl}
+    />
+  );
 }
 
 function StaffList({
@@ -57,14 +65,17 @@ function StaffList({
 
   useEffect(() => {
     if (!canReadDepartments) return;
+
     let cancelled = false;
+
     api<Department[]>("/api/departments")
       .then((list) => {
         if (!cancelled) setDepartments(list);
       })
       .catch(() => {
-        // the filter just stays empty
+        // The filter just stays empty.
       });
+
     return () => {
       cancelled = true;
     };
@@ -72,9 +83,18 @@ function StaffList({
 
   useEffect(() => {
     let cancelled = false;
-    const params = new URLSearchParams({ size: String(PAGE_SIZE) });
-    if (departmentId) params.set("departmentId", departmentId);
-    api<PageResponse<StaffMember>>(`/api/staff?${params.toString()}`)
+
+    const params = new URLSearchParams({
+      size: String(PAGE_SIZE),
+    });
+
+    if (departmentId) {
+      params.set("departmentId", departmentId);
+    }
+
+    api<PageResponse<StaffMember>>(
+      `/api/staff?${params.toString()}`
+    )
       .then((result) => {
         if (!cancelled) {
           setData(result);
@@ -84,23 +104,26 @@ function StaffList({
       .catch((e) => {
         if (!cancelled) setError(e);
       });
+
     return () => {
       cancelled = true;
     };
   }, [departmentId]);
 
   const members = data?.content ?? [];
-  // the salary column appears only when the API actually sent salaries
+
+  // The salary column appears only when the API actually sent salaries.
   const showSalary = members.some((m) => m.salary !== null);
   const columns = showSalary ? 7 : 6;
 
   const needle = query.trim().toLowerCase();
+
   const shown = members.filter(
     (m) =>
       needle === "" ||
       `${m.firstName} ${m.lastName}`.toLowerCase().includes(needle) ||
       m.employeeId.toLowerCase().includes(needle) ||
-      m.jobTitle.toLowerCase().includes(needle),
+      m.jobTitle.toLowerCase().includes(needle)
   );
 
   const selectClass =
@@ -117,6 +140,7 @@ function StaffList({
           onChange={(e) => setQuery(e.target.value)}
           className="max-w-sm"
         />
+
         {canReadDepartments && (
           <select
             aria-label="Department"
@@ -128,8 +152,11 @@ function StaffList({
             className={selectClass}
           >
             <option value="">All departments</option>
+
             {[...departments]
-              .sort((a, b) => a.departmentName.localeCompare(b.departmentName))
+              .sort((a, b) =>
+                a.departmentName.localeCompare(b.departmentName)
+              )
               .map((d) => (
                 <option key={d.departmentId} value={d.departmentId}>
                   {d.departmentName}
@@ -150,42 +177,64 @@ function StaffList({
               <TableHead>Job title</TableHead>
               <TableHead>Department</TableHead>
               <TableHead>Type</TableHead>
-              {showSalary && <TableHead className="text-right">Salary</TableHead>}
+              {showSalary && (
+                <TableHead className="text-right">Salary</TableHead>
+              )}
               <TableHead>Status</TableHead>
             </TableRow>
           </TableHeader>
+
           <TableBody>
             {shown.map((member) => (
               <TableRow key={member.staffId}>
                 <TableCell className="font-medium">
-                  <Link href={`/staff/${member.staffId}`} className="hover:underline">
+                  <Link
+                    href={`/staff/${member.staffId}`}
+                    className="hover:underline"
+                  >
                     {member.firstName} {member.lastName}
                   </Link>
                 </TableCell>
-                <TableCell className="font-mono">{member.employeeId}</TableCell>
+
+                <TableCell className="font-mono">
+                  {member.employeeId}
+                </TableCell>
+
                 <TableCell>{member.jobTitle}</TableCell>
                 <TableCell>{member.departmentName}</TableCell>
                 <TableCell>{member.employeeType}</TableCell>
+
                 {showSalary && (
                   <TableCell className="text-right">
                     {member.salary !== null ? money(member.salary) : ""}
                   </TableCell>
                 )}
+
                 <TableCell>
                   <StatusBadge status={member.status} />
                 </TableCell>
               </TableRow>
             ))}
+
             {data && shown.length === 0 && (
               <TableRow>
-                <TableCell colSpan={columns} className="text-muted-foreground">
-                  {needle ? `No staff match "${query.trim()}"` : "No staff found"}
+                <TableCell
+                  colSpan={columns}
+                  className="text-muted-foreground"
+                >
+                  {needle
+                    ? `No staff match "${query.trim()}"`
+                    : "No staff found"}
                 </TableCell>
               </TableRow>
             )}
+
             {!data && !error && (
               <TableRow>
-                <TableCell colSpan={columns} className="text-muted-foreground">
+                <TableCell
+                  colSpan={columns}
+                  className="text-muted-foreground"
+                >
                   Loading...
                 </TableCell>
               </TableRow>
@@ -196,8 +245,8 @@ function StaffList({
 
       {data && data.totalElements > data.content.length && (
         <p className="text-sm text-muted-foreground">
-          Showing the first {data.content.length} of {data.totalElements} staff. Pick a
-          department to narrow the list.
+          Showing the first {data.content.length} of {data.totalElements} staff.
+          Pick a department to narrow the list.
         </p>
       )}
     </AppShell>

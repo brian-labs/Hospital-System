@@ -1,5 +1,7 @@
 package com.hospital_system.outpatient.dto;
 
+import com.hospital_system.finance.entity.Invoice;
+import com.hospital_system.finance.entity.InvoiceState;
 import com.hospital_system.outpatient.entity.Appointment;
 import com.hospital_system.outpatient.entity.AppointmentState;
 import java.time.LocalDate;
@@ -11,15 +13,19 @@ public record AppointmentResponse(
     Integer doctorId,
     LocalDate appointmentDate,
     LocalTime appointmentTime,
-    AppointmentState status) {
+    AppointmentState status,
+    Integer invoiceId,
+    InvoiceState invoiceStatus) {
 
-  public static AppointmentResponse from(Appointment a) {
+  public static AppointmentResponse from(Appointment appointment, Invoice invoice) {
     return new AppointmentResponse(
-        a.getId(),
-        a.getPatientId(),
-        a.getDoctorId(),
-        a.getAppointmentDate(),
-        a.getAppointmentTime(),
-        a.getState());
+        appointment.getId(),
+        appointment.getPatientId(),
+        appointment.getDoctorId(),
+        appointment.getAppointmentDate(),
+        appointment.getAppointmentTime(),
+        appointment.getState(),
+        invoice != null ? invoice.getId() : null,
+        invoice != null ? invoice.getState() : null);
   }
 }
