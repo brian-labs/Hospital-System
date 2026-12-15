@@ -13,6 +13,7 @@ import com.hospital_system.outpatient.entity.AppointmentState;
 import com.hospital_system.outpatient.entity.AppointmentStatus;
 import com.hospital_system.outpatient.repository.AppointmentRepository;
 import com.hospital_system.outpatient.repository.AppointmentStatusRepository;
+import com.hospital_system.outpatient.repository.DoctorUnavailabilityRepository;
 import com.hospital_system.patient.service.PatientService;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -37,6 +38,7 @@ public class AppointmentService {
   private final ScheduleService scheduleService;
   private final Clock clock;
   private final InvoiceRepository invoiceRepository;
+  private final DoctorUnavailabilityRepository unavailabilityRepository;
 
   public AppointmentService(
       AppointmentRepository appointmentRepository,
@@ -45,7 +47,8 @@ public class AppointmentService {
       DoctorService doctorService,
       ScheduleService scheduleService,
       Clock clock,
-      InvoiceRepository invoiceRepository) {
+      InvoiceRepository invoiceRepository,
+      DoctorUnavailabilityRepository unavailabilityRepository) {
     this.appointmentRepository = appointmentRepository;
     this.statusRepository = statusRepository;
     this.patientService = patientService;
@@ -53,6 +56,7 @@ public class AppointmentService {
     this.scheduleService = scheduleService;
     this.clock = clock;
     this.invoiceRepository = invoiceRepository;
+    this.unavailabilityRepository = unavailabilityRepository;
   }
 
   @Transactional
@@ -75,6 +79,13 @@ public class AppointmentService {
       throw new BusinessRuleException("The doctor has no available slot at this time");
     }
 
+    boolean blocked =
+        unavailabilityRepository.findByDoctorIdAndUnavailableDate(request.doctorId(), date).stream()
+            .anyMatch(item -> item.blocks(time));
+
+    if (blocked) {
+      throw new BusinessRuleException("The doctor is unavailable at the selected date and time");
+    }
     if (appointmentRepository.existsByDoctorIdAndAppointmentDateAndAppointmentTimeAndActiveTrue(
         request.doctorId(), date, time)) {
       throw new ConflictException("The doctor already has an appointment at this time");
