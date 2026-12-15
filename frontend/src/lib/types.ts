@@ -302,3 +302,7 @@ export type Permission = {
   permissionCode: string;
   permissionDescription: string | null;
 };
+
+export type DepartmentRequest = {
+  departmentName: string;
+};
