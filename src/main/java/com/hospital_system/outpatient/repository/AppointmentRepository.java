@@ -29,4 +29,19 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Intege
 
   @EntityGraph(attributePaths = "status")
   Page<Appointment> findByPatientId(Integer patientId, Pageable pageable);
+
+  @EntityGraph(attributePaths = "status")
+  Page<Appointment> findByAppointmentDate(LocalDate date, Pageable pageable);
+
+  @EntityGraph(attributePaths = "status")
+  Page<Appointment> findByPatientIdAndAppointmentDate(
+      Integer patientId, LocalDate date, Pageable pageable);
+
+  @EntityGraph(attributePaths = "status")
+  Page<Appointment> findByDoctorIdAndPatientId(
+      Integer doctorId, Integer patientId, Pageable pageable);
+
+  @EntityGraph(attributePaths = "status")
+  Page<Appointment> findByDoctorIdAndPatientIdAndAppointmentDate(
+      Integer doctorId, Integer patientId, LocalDate date, Pageable pageable);
 }

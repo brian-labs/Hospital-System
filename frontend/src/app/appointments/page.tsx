@@ -21,6 +21,7 @@ import {
 import { api, ApiRequestError } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { useDoctors, usePatientLookup } from "@/lib/lookups";
+import { dateOnly } from "@/lib/format";
 import { hhmm, todayIso } from "@/lib/slots";
 import type { Appointment, AppointmentState, Invoice, PageResponse } from "@/lib/types";
 import type { Session } from "@/lib/session";
@@ -108,6 +109,20 @@ function AppointmentsView({ session }: { session: Session }) {
     };
   }, [page, date, reloadKey]);
 
+  // which day the list is showing, in words, for the count and the empty message
+  const isToday = date !== "" && date === todayIso();
+  const dayLabel = date === "" ? "" : isToday ? "today" : `on ${dateOnly(date)}`;
+
+  function showDate(next: string) {
+    setPage(0);
+    // clear the old rows so they are never shown under the new date
+    setData(null);
+    setError(null);
+    setDate(next);
+    // picking the same date again (for example Today twice) still refreshes the list
+    setReloadKey((key) => key + 1);
+  }
+
   const canWrite = session.permissions.includes("APPOINTMENT_WRITE");
   const canRecordNotes = session.permissions.includes("VISITNOTE_WRITE");
   const canReadNotes = session.permissions.includes("VISITNOTE_READ");
@@ -168,30 +183,35 @@ function AppointmentsView({ session }: { session: Session }) {
           type="date"
           className="w-auto"
           value={date}
-          onChange={(e) => {
-            setPage(0);
-            setDate(e.target.value);
-          }}
+          onChange={(e) => showDate(e.target.value)}
         />
         <Button
-          variant="outline"
-          onClick={() => {
-            setPage(0);
-            setDate(todayIso());
-          }}
+          variant={isToday ? "default" : "outline"}
+          aria-pressed={isToday}
+          onClick={() => showDate(todayIso())}
         >
           Today
         </Button>
         <Button
-          variant="outline"
-          onClick={() => {
-            setPage(0);
-            setDate("");
-          }}
+          variant={date === "" ? "default" : "outline"}
+          aria-pressed={date === ""}
+          onClick={() => showDate("")}
         >
           All dates
         </Button>
       </div>
+
+      {data && (
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          {data.totalElements === 0
+            ? date === ""
+              ? "No appointments"
+              : `No appointments ${dayLabel}`
+            : `${data.totalElements} ${data.totalElements === 1 ? "appointment" : "appointments"}${
+                date === "" ? "" : ` ${dayLabel}`
+              }`}
+        </p>
+      )}
 
       <ErrorAlert error={error} />
 
@@ -268,7 +288,8 @@ function AppointmentsView({ session }: { session: Session }) {
                           >
                             Create invoice
                           </Button>
-                        )}                     </div>
+                        )}
+                      </div>
                     </TableCell>
                   )}
                 </TableRow>
@@ -277,7 +298,13 @@ function AppointmentsView({ session }: { session: Session }) {
             {data && data.content.length === 0 && (
               <TableRow>
                 <TableCell colSpan={showActions ? 6 : 5} className="text-muted-foreground">
-                  No appointments {date ? `on ${date}` : "found"}
+                  {date === ""
+                    ? "No appointments found"
+                    : isToday
+                      ? canWrite
+                        ? "No appointments today. Use Book appointment to add one."
+                        : "No appointments today"
+                      : `No appointments ${dayLabel}`}
                 </TableCell>
               </TableRow>
             )}

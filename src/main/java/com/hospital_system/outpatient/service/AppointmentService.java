@@ -92,13 +92,24 @@ public class AppointmentService {
   @Transactional(readOnly = true)
   public Page<AppointmentResponse> list(
       Integer doctorId, Integer patientId, LocalDate date, Pageable pageable) {
+    // every filter that is given must apply, in any combination
     Page<Appointment> page;
-    if (doctorId != null && date != null) {
+    if (doctorId != null && patientId != null && date != null) {
+      page =
+          appointmentRepository.findByDoctorIdAndPatientIdAndAppointmentDate(
+              doctorId, patientId, date, pageable);
+    } else if (doctorId != null && patientId != null) {
+      page = appointmentRepository.findByDoctorIdAndPatientId(doctorId, patientId, pageable);
+    } else if (doctorId != null && date != null) {
       page = appointmentRepository.findByDoctorIdAndAppointmentDate(doctorId, date, pageable);
+    } else if (patientId != null && date != null) {
+      page = appointmentRepository.findByPatientIdAndAppointmentDate(patientId, date, pageable);
     } else if (doctorId != null) {
       page = appointmentRepository.findByDoctorId(doctorId, pageable);
     } else if (patientId != null) {
       page = appointmentRepository.findByPatientId(patientId, pageable);
+    } else if (date != null) {
+      page = appointmentRepository.findByAppointmentDate(date, pageable);
     } else {
       page = appointmentRepository.findAll(pageable);
     }

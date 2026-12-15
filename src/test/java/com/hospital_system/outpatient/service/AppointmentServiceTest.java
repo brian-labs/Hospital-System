@@ -25,12 +25,17 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -201,5 +206,59 @@ class AppointmentServiceTest {
 
     assertThat(booked.isActive()).isFalse();
     assertThat(booked.getState()).isEqualTo(AppointmentState.CANCELLED);
+  }
+
+  // ---------- listing ----------
+
+  private static final Pageable PAGE = PageRequest.of(0, 20);
+
+  @Test
+  void list_withOnlyADate_filtersByThatDate() {
+    Page<Appointment> day =
+        new PageImpl<>(List.of(appointment(AppointmentState.BOOKED, TODAY, "09:00")));
+    when(appointmentRepository.findByAppointmentDate(TODAY, PAGE)).thenReturn(day);
+
+    Page<AppointmentResponse> result = service.list(null, null, TODAY, PAGE);
+
+    assertThat(result.getTotalElements()).isEqualTo(1);
+    verify(appointmentRepository, never()).findAll(any(Pageable.class));
+  }
+
+  @Test
+  void list_withADateAndNothingBooked_isEmpty() {
+    when(appointmentRepository.findByAppointmentDate(TODAY, PAGE)).thenReturn(Page.empty());
+
+    assertThat(service.list(null, null, TODAY, PAGE).getContent()).isEmpty();
+  }
+
+  @Test
+  void list_withPatientAndDate_appliesBoth() {
+    when(appointmentRepository.findByPatientIdAndAppointmentDate(1, TODAY, PAGE))
+        .thenReturn(Page.empty());
+
+    service.list(null, 1, TODAY, PAGE);
+
+    verify(appointmentRepository).findByPatientIdAndAppointmentDate(1, TODAY, PAGE);
+    verify(appointmentRepository, never()).findByPatientId(any(), any());
+  }
+
+  @Test
+  void list_withDoctorAndPatient_appliesBoth() {
+    when(appointmentRepository.findByDoctorIdAndPatientId(2, 1, PAGE)).thenReturn(Page.empty());
+
+    service.list(2, 1, null, PAGE);
+
+    verify(appointmentRepository).findByDoctorIdAndPatientId(2, 1, PAGE);
+    verify(appointmentRepository, never()).findByDoctorId(any(), any());
+  }
+
+  @Test
+  void list_withEveryFilter_appliesAllThree() {
+    when(appointmentRepository.findByDoctorIdAndPatientIdAndAppointmentDate(2, 1, TODAY, PAGE))
+        .thenReturn(Page.empty());
+
+    service.list(2, 1, TODAY, PAGE);
+
+    verify(appointmentRepository).findByDoctorIdAndPatientIdAndAppointmentDate(2, 1, TODAY, PAGE);
   }
 }
