@@ -239,3 +239,21 @@ export type Department = {
   departmentName: string;
   headOfDepartment: number | null;
 };
+
+export type CatalogService = {
+  serviceId: number;
+  serviceName: string;
+  category: string;
+  unitPrice: number;
+};
+
+export type CreateServiceRequest = {
+  serviceName: string;
+  category: string;
+  unitPrice: number;
+};
+
+export type UpdateServiceRequest = {
+  category: string;
+  unitPrice: number;
+};

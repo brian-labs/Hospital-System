@@ -72,7 +72,7 @@ export const navigation: NavGroup[] = [
         href: "/services",
         icon: Tags,
         permission: "SERVICE_READ",
-        soon: true,
+        
       },
     ],
   },
