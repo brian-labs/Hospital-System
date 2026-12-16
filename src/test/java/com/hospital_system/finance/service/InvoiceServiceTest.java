@@ -78,7 +78,17 @@ class InvoiceServiceTest {
 
   private static AppointmentResponse appointment(AppointmentState state) {
     return new AppointmentResponse(
-        5, 1, 2, LocalDate.of(2026, 12, 9), LocalTime.of(10, 0), state, null, null);
+        5,
+        1,
+        2,
+        LocalDate.of(2026, 12, 9),
+        LocalTime.of(10, 0),
+        state,
+        null,
+        null,
+        null,
+        null,
+        null);
   }
 
   private static DoctorResponse doctor() {

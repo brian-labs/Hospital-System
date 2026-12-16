@@ -110,9 +110,9 @@ class SecurityIntegrationTest {
 
   @Test
   void rescheduleWithReschedulePermission_isAllowed() throws Exception {
-    when(appointmentService.reschedule(eq(1), any(RescheduleAppointmentRequest.class)))
+    when(appointmentService.reschedule(
+            eq(1), any(Integer.class), any(RescheduleAppointmentRequest.class)))
         .thenReturn(null);
-
     mockMvc
         .perform(
             post("/api/appointments/1/reschedule")
