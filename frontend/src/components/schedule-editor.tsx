@@ -1,6 +1,6 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { CalendarClock, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { ErrorAlert } from "@/components/error-alert";
@@ -8,6 +8,13 @@ import { StatusBadge, statusLabel } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -39,8 +46,9 @@ import type {
 
 /**
  * A doctor's weekly working hours. Read-only unless canWrite is set.
- * With showBookings, each block also lists the upcoming appointments inside it, so a
- * change to the block is made knowing who is booked. showPatientNames adds their names.
+ * With showBookings, each block shows how many upcoming appointments fall inside it; click the
+ * count to see exactly who (grouped by date) before changing the block. showPatientNames adds
+ * their names.
  * Render it with key={doctorId} so switching doctor starts from a clean state.
  */
 export function ScheduleEditor({
@@ -60,6 +68,7 @@ export function ScheduleEditor({
   const [loadError, setLoadError] = useState<unknown>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [viewing, setViewing] = useState<Schedule | null>(null);
 
   function changed() {
     setReloadKey((key) => key + 1);
@@ -113,11 +122,13 @@ export function ScheduleEditor({
   );
 
   function bookedWarning(block: Schedule): string | null {
-    const count = bookingsInBlock(upcoming, block).length;
+    const count = bookingsInBlock(upcoming, block).filter((a) => a.status === "BOOKED").length;
     if (count === 0) return null;
     return `${count} upcoming appointment${count === 1 ? " is" : "s are"} booked in this block. ${
-      count === 1 ? "It stays" : "They stay"
-    } booked.`;
+      count === 1 ? "It" : "They"
+    } will be marked "Needs reschedule" so reception can give ${
+      count === 1 ? "the patient" : "the patients"
+    } a new time.`;
   }
 
   function toggleDay(day: ScheduleDay) {
@@ -192,14 +203,16 @@ export function ScheduleEditor({
 
   async function remove(block: Schedule) {
     const label = `${dayLabel(block.scheduleDay)} ${hhmm(block.startTime)} - ${hhmm(block.endTime)}`;
-    const warning = bookedWarning(block) ?? "Appointments already booked in this block are not cancelled.";
+    const warning =
+      (bookedWarning(block) ?? "") +
+      " The block stays in the list as Unavailable; switch it back to Available to use it again.";
     if (!window.confirm(`Remove ${label}? ${warning}`)) {
       return;
     }
     setBusyId(block.scheduleId);
     try {
       await api<void>(`/api/schedules/${block.scheduleId}`, { method: "DELETE" });
-      toast.success("Block removed");
+      toast.success("Block marked unavailable");
       changed();
     } catch (e) {
       toast.error(errorMessage(e));
@@ -221,49 +234,110 @@ export function ScheduleEditor({
         {!schedules && !loadError && <p className="text-sm text-muted-foreground">Loading...</p>}
 
         {schedules && (
-          <ul className="divide-y rounded-lg border">
+          <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
+            <span>
+              <strong className="text-foreground">
+                {WEEK.filter((d) => schedules.some((x) => x.scheduleDay === d)).length}
+              </strong>{" "}
+              working days
+            </span>
+            <span>
+              <strong className="text-foreground">{schedules.length}</strong> blocks
+            </span>
+            {showBookings && (
+              <span>
+                <strong className="text-foreground">{upcoming.length}</strong> upcoming bookings
+              </span>
+            )}
+          </div>
+        )}
+
+        {schedules && (
+          <ul className="divide-y overflow-hidden rounded-xl border">
             {WEEK.map((day) => {
               const blocks = schedules
                 .filter((s) => s.scheduleDay === day)
                 .sort((a, b) => hhmm(a.startTime).localeCompare(hhmm(b.startTime)));
               return (
-                <li key={day} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start">
-                  <div className="w-28 shrink-0 font-medium">{dayLabel(day)}</div>
-                  <div className="flex-1 space-y-2">
+                <li
+                  key={day}
+                  className={`flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-start ${
+                    blocks.length === 0 ? "bg-muted/30" : ""
+                  }`}
+                >
+                  <div className="w-28 shrink-0 pt-1.5">
+                    <p className="font-semibold">{dayLabel(day)}</p>
                     {blocks.length === 0 && (
-                      <p className="text-sm text-muted-foreground">Not working</p>
+                      <p className="text-xs text-muted-foreground">Not working</p>
                     )}
+                  </div>
+                  <div className="flex-1 space-y-2">
                     {blocks.map((block) => {
-                      const booked = showBookings ? bookingsInBlock(upcoming, block) : [];
+                      const inBlock = showBookings ? bookingsInBlock(upcoming, block) : [];
+                      const flagged = inBlock.filter((a) => a.status === "RESCHEDULE_REQUIRED");
+                      const available = block.status === "AVAILABLE";
                       return (
-                        <div key={block.scheduleId} className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-3">
-                            <span className="font-mono text-sm">
-                              {hhmm(block.startTime)} - {hhmm(block.endTime)}
-                            </span>
-                            {canWrite ? (
-                              <Select
-                                value={block.status}
-                                disabled={busyId === block.scheduleId}
-                                onValueChange={(value) => changeStatus(block, value as ScheduleStatus)}
+                        <div
+                          key={block.scheduleId}
+                          className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-3 py-2 ${
+                            available ? "bg-background" : "bg-muted/40"
+                          }`}
+                        >
+                          <span
+                            className={`w-32 font-mono text-sm font-medium ${
+                              available ? "" : "text-muted-foreground"
+                            }`}
+                          >
+                            {hhmm(block.startTime)} – {hhmm(block.endTime)}
+                          </span>
+                          {canWrite ? (
+                            <Select
+                              value={block.status}
+                              disabled={busyId === block.scheduleId}
+                              onValueChange={(value) => changeStatus(block, value as ScheduleStatus)}
+                            >
+                              <SelectTrigger
+                                size="sm"
+                                aria-label={`Status of ${dayLabel(day)} ${hhmm(block.startTime)}`}
                               >
-                                <SelectTrigger
-                                  size="sm"
-                                  aria-label={`Status of ${dayLabel(day)} ${hhmm(block.startTime)}`}
-                                >
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {SCHEDULE_STATUSES.map((status) => (
-                                    <SelectItem key={status} value={status}>
-                                      {statusLabel(status)}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            ) : (
-                              <StatusBadge status={block.status} />
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {SCHEDULE_STATUSES.map((status) => (
+                                  <SelectItem key={status} value={status}>
+                                    {statusLabel(status)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          ) : (
+                            <StatusBadge status={block.status} />
+                          )}
+
+                          <div className="ml-auto flex items-center gap-2">
+                            {showBookings && flagged.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setViewing(block)}
+                                className="rounded-full bg-orange-500 px-2.5 py-1 text-xs font-semibold text-white hover:bg-orange-600"
+                              >
+                                {flagged.length} to move
+                              </button>
                             )}
+                            {showBookings &&
+                              (inBlock.length > 0 ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setViewing(block)}
+                                  className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+                                  aria-label={`View ${inBlock.length} bookings on ${dayLabel(day)} ${hhmm(block.startTime)}`}
+                                >
+                                  <CalendarClock className="size-3.5" aria-hidden />
+                                  {inBlock.length} booked
+                                </button>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">No bookings</span>
+                              ))}
                             {canWrite && (
                               <Button
                                 type="button"
@@ -276,32 +350,7 @@ export function ScheduleEditor({
                                 <Trash2 aria-hidden />
                               </Button>
                             )}
-                            {showBookings && (
-                              <span
-                                className={
-                                  booked.length > 0
-                                    ? "text-sm font-medium text-teal-700"
-                                    : "text-sm text-muted-foreground"
-                                }
-                              >
-                                {booked.length > 0 ? `${booked.length} booked` : "No bookings"}
-                              </span>
-                            )}
                           </div>
-                          {booked.length > 0 && (
-                            <ul className="space-y-0.5 pl-1 text-xs text-muted-foreground">
-                              {booked.slice(0, 4).map((a) => {
-                                const name = patients[a.patientId]?.fullName;
-                                return (
-                                  <li key={a.appointmentId}>
-                                    {bookingDate(a.appointmentDate)} · {hhmm(a.appointmentTime)}
-                                    {name ? ` · ${name}` : ""}
-                                  </li>
-                                );
-                              })}
-                              {booked.length > 4 && <li>+ {booked.length - 4} more</li>}
-                            </ul>
-                          )}
                         </div>
                       );
                     })}
@@ -380,7 +429,71 @@ export function ScheduleEditor({
           </form>
         )}
       </CardContent>
+      <Dialog open={viewing !== null} onOpenChange={(open) => !open && setViewing(null)}>
+        <DialogContent className="sm:max-w-lg">
+          {viewing && (
+            <BlockBookings
+              block={viewing}
+              bookings={bookingsInBlock(upcoming, viewing)}
+              nameOf={(a) =>
+                showPatientNames
+                  ? (patients[a.patientId]?.fullName ?? `Patient #${a.patientId}`)
+                  : `Patient #${a.patientId}`
+              }
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </Card>
+  );
+}
+
+/** Everyone booked in one weekly block, grouped by date. */
+function BlockBookings({
+  block,
+  bookings,
+  nameOf,
+}: {
+  block: Schedule;
+  bookings: Appointment[];
+  nameOf: (appointment: Appointment) => string;
+}) {
+  const byDate = new Map<string, Appointment[]>();
+  for (const a of bookings) byDate.set(a.appointmentDate, [...(byDate.get(a.appointmentDate) ?? []), a]);
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>
+          {dayLabel(block.scheduleDay)} {hhmm(block.startTime)} – {hhmm(block.endTime)}
+        </DialogTitle>
+        <DialogDescription>
+          {bookings.length} upcoming {bookings.length === 1 ? "booking" : "bookings"} in this block.
+        </DialogDescription>
+      </DialogHeader>
+      <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-1">
+        {[...byDate.entries()].map(([date, items]) => (
+          <section key={date}>
+            <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {bookingDate(date)}
+            </h4>
+            <ul className="divide-y rounded-lg border">
+              {items.map((a) => (
+                <li
+                  key={a.appointmentId}
+                  className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
+                >
+                  <span className="min-w-0">
+                    <span className="mr-3 font-mono text-xs font-semibold">{hhmm(a.appointmentTime)}</span>
+                    <span className="truncate font-medium">{nameOf(a)}</span>
+                  </span>
+                  <StatusBadge status={a.status} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </>
   );
 }
 

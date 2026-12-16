@@ -192,16 +192,14 @@ function AppointmentsView({
     canInvoice;
 
   // Keep the selected view in sync with URL navigation.
+  // Do not clear fetched data here: router.replace() also changes
+  // the URL and can otherwise erase a request that just completed.
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect */
     setNeedsOnly(startOnNeeds);
     setHistoryOnly(startOnHistory);
     setPage(0);
     setHistoryPage(0);
-    setData(null);
-    setHistoryData(null);
-    setError(null);
-    setHistoryError(null);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [startOnNeeds, startOnHistory]);
 
@@ -225,7 +223,8 @@ function AppointmentsView({
       : "/api/appointments";
 
     api<PageResponse<Appointment>>(
-      `${path}?${params.toString()}`
+      `${path}?${params.toString()}`,
+      { cache: "no-store" }
     )
       .then((result) => {
         if (!cancelled) {
@@ -256,7 +255,8 @@ function AppointmentsView({
     });
 
     api<PageResponse<AppointmentRescheduleHistory>>(
-      `/api/appointments/reschedule-history?${params.toString()}`
+      `/api/appointments/reschedule-history?${params.toString()}`,
+      { cache: "no-store" }
     )
       .then((result) => {
         if (!cancelled) {
