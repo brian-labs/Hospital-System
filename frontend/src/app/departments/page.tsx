@@ -92,12 +92,18 @@ function DepartmentsView({ session }: { session: Session }) {
       );
   }, [departments, query]);
 
+  function getHead(department: Department): StaffMember | undefined {
+    if (department.headOfDepartment === null) return undefined;
+
+    return staff?.find(
+      (member) => member.staffId === department.headOfDepartment,
+    );
+  }
+
   function headName(department: Department): string {
     if (department.headOfDepartment === null) return "Not assigned";
 
-    const head = staff?.find(
-      (member) => member.staffId === department.headOfDepartment,
-    );
+    const head = getHead(department);
 
     if (head) return `${head.firstName} ${head.lastName}`;
 
@@ -238,6 +244,7 @@ function DepartmentsView({ session }: { session: Session }) {
                 {sorted.map((department) => {
                   const count = headcount(department);
                   const assigned = department.headOfDepartment !== null;
+                  const head = getHead(department);
 
                   return (
                     <TableRow key={department.departmentId}>
@@ -261,12 +268,24 @@ function DepartmentsView({ session }: { session: Session }) {
                         <div className="flex items-center gap-2">
                           <span
                             className={`h-2 w-2 rounded-full ${
-                              assigned ? "bg-emerald-500" : "bg-muted-foreground/40"
+                              assigned
+                                ? "bg-emerald-500"
+                                : "bg-muted-foreground/40"
                             }`}
                           />
-                          <span className="text-sm">
-                            {headName(department)}
-                          </span>
+
+                          {head ? (
+                            <Link
+                              href={`/staff/${head.staffId}`}
+                              className="text-sm font-medium hover:text-primary hover:underline"
+                            >
+                              {head.firstName} {head.lastName}
+                            </Link>
+                          ) : (
+                            <span className="text-sm">
+                              {headName(department)}
+                            </span>
+                          )}
                         </div>
                       </TableCell>
 

@@ -307,9 +307,12 @@ function DoctorsList({ session }: { session: Session }) {
                             </span>
 
                             <div className="min-w-0">
-                              <p className="font-medium text-slate-900">
+                              <Link
+                                href={`/doctors/${doctor.doctorId}`}
+                                className="font-medium text-slate-900 hover:text-teal-700 hover:underline"
+                              >
                                 {doctor.fullName}
-                              </p>
+                              </Link>
                               <p className="text-xs text-muted-foreground">
                                 Doctor #{doctor.doctorId}
                               </p>
