@@ -16,7 +16,8 @@ import java.time.LocalTime;
 @AttributeOverride(name = "id", column = @Column(name = "Appointmentid"))
 public class Appointment extends BaseEntity {
 
-  // plain ids: patients and doctors belong to other modules
+  // Patients and doctors belong to separate modules.
+  // Their IDs are stored directly instead of creating cross-module relationships.
   @Column(name = "Patientid", nullable = false, updatable = false)
   private Integer patientId;
 
@@ -33,22 +34,30 @@ public class Appointment extends BaseEntity {
   @Column(name = "AppointmentTime", nullable = false, updatable = false)
   private LocalTime appointmentTime;
 
-  // false once cancelled or no-show; the partial unique indexes only cover active rows
+  // False when the appointment no longer reserves its original slot.
   @Column(name = "Active", nullable = false)
   private boolean active;
 
+  // References the new appointment created during rescheduling.
+  @Column(name = "RescheduledToAppointmentId", unique = true)
+  private Integer rescheduledToAppointmentId;
+
   protected Appointment() {}
 
+  // Used when creating normal and replacement appointments.
   public Appointment(
       Integer patientId,
       Integer doctorId,
       AppointmentStatus status,
       LocalDate appointmentDate,
       LocalTime appointmentTime) {
+
     this.patientId = patientId;
     this.doctorId = doctorId;
     this.appointmentDate = appointmentDate;
     this.appointmentTime = appointmentTime;
+    this.rescheduledToAppointmentId = null;
+
     changeStatus(status);
   }
 
@@ -80,8 +89,33 @@ public class Appointment extends BaseEntity {
     return active;
   }
 
+  public Integer getRescheduledToAppointmentId() {
+    return rescheduledToAppointmentId;
+  }
+
   public void changeStatus(AppointmentStatus status) {
+    if (status == null) {
+      throw new IllegalArgumentException("Appointment status cannot be null");
+    }
+
     this.status = status;
     this.active = AppointmentState.valueOf(status.getStatusName()).isActive();
+  }
+
+  public void linkReplacement(Integer replacementAppointmentId) {
+
+    if (getState() != AppointmentState.RESCHEDULE_REQUIRED) {
+      throw new IllegalStateException("Only appointments requiring rescheduling can be replaced");
+    }
+
+    if (replacementAppointmentId == null) {
+      throw new IllegalArgumentException("Replacement appointment ID cannot be null");
+    }
+
+    if (rescheduledToAppointmentId != null) {
+      throw new IllegalStateException("This appointment already has a replacement");
+    }
+
+    this.rescheduledToAppointmentId = replacementAppointmentId;
   }
 }

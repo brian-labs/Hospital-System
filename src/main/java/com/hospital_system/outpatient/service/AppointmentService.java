@@ -6,8 +6,10 @@ import com.hospital_system.common.exception.NotFoundException;
 import com.hospital_system.finance.entity.Invoice;
 import com.hospital_system.finance.repository.InvoiceRepository;
 import com.hospital_system.hr.service.DoctorService;
+import com.hospital_system.outpatient.dto.AppointmentRescheduleResponse;
 import com.hospital_system.outpatient.dto.AppointmentResponse;
 import com.hospital_system.outpatient.dto.BookAppointmentRequest;
+import com.hospital_system.outpatient.dto.RescheduleAppointmentRequest;
 import com.hospital_system.outpatient.entity.Appointment;
 import com.hospital_system.outpatient.entity.AppointmentState;
 import com.hospital_system.outpatient.entity.AppointmentStatus;
@@ -49,6 +51,7 @@ public class AppointmentService {
       Clock clock,
       InvoiceRepository invoiceRepository,
       DoctorUnavailabilityRepository unavailabilityRepository) {
+
     this.appointmentRepository = appointmentRepository;
     this.statusRepository = statusRepository;
     this.patientService = patientService;
@@ -61,8 +64,66 @@ public class AppointmentService {
 
   @Transactional
   public AppointmentResponse book(BookAppointmentRequest request) {
+
+    validateAppointmentSlot(
+        request.patientId(),
+        request.doctorId(),
+        request.appointmentDate(),
+        request.appointmentTime());
+
+    patientService.get(request.patientId());
+
+    Appointment saved =
+        appointmentRepository.save(
+            new Appointment(
+                request.patientId(),
+                request.doctorId(),
+                statusOf(AppointmentState.BOOKED),
+                request.appointmentDate(),
+                request.appointmentTime()));
+
+    return AppointmentResponse.from(saved, null);
+  }
+
+  @Transactional
+  public AppointmentRescheduleResponse reschedule(
+      Integer appointmentId, RescheduleAppointmentRequest request) {
+
+    Appointment original =
+        appointmentRepository
+            .findByIdForUpdate(appointmentId)
+            .orElseThrow(() -> new NotFoundException("Appointment", appointmentId));
+
+    if (original.getState() != AppointmentState.RESCHEDULE_REQUIRED) {
+      throw new BusinessRuleException(
+          "Only appointments requiring rescheduling can be rescheduled");
+    }
+
+    if (original.getRescheduledToAppointmentId() != null) {
+      throw new BusinessRuleException("This appointment has already been rescheduled");
+    }
+
+    Integer patientId = original.getPatientId();
+    Integer doctorId = request.doctorId();
     LocalDate date = request.appointmentDate();
     LocalTime time = request.appointmentTime();
+
+    validateAppointmentSlot(patientId, doctorId, date, time);
+
+    Appointment replacement =
+        appointmentRepository.save(
+            new Appointment(patientId, doctorId, statusOf(AppointmentState.BOOKED), date, time));
+
+    // Preserve the original appointment and its financial history.
+    original.linkReplacement(replacement.getId());
+    original.changeStatus(statusOf(AppointmentState.CANCELLED));
+
+    return new AppointmentRescheduleResponse(
+        original.getId(), replacement.getId(), AppointmentResponse.from(replacement, null));
+  }
+
+  private void validateAppointmentSlot(
+      Integer patientId, Integer doctorId, LocalDate date, LocalTime time) {
 
     if (!LocalDateTime.of(date, time).isAfter(LocalDateTime.now(clock))) {
       throw new BusinessRuleException("Appointments must be booked for a future time");
@@ -72,40 +133,29 @@ public class AppointmentService {
       throw new BusinessRuleException("Appointments start on the hour or the half hour");
     }
 
-    patientService.get(request.patientId());
-    doctorService.get(request.doctorId());
+    doctorService.get(doctorId);
 
-    if (!scheduleService.isAvailable(request.doctorId(), date.getDayOfWeek(), time)) {
+    if (!scheduleService.isAvailable(doctorId, date.getDayOfWeek(), time)) {
       throw new BusinessRuleException("The doctor has no available slot at this time");
     }
 
     boolean blocked =
-        unavailabilityRepository.findByDoctorIdAndUnavailableDate(request.doctorId(), date).stream()
+        unavailabilityRepository.findByDoctorIdAndUnavailableDate(doctorId, date).stream()
             .anyMatch(item -> item.blocks(time));
 
     if (blocked) {
       throw new BusinessRuleException("The doctor is unavailable at the selected date and time");
     }
+
     if (appointmentRepository.existsByDoctorIdAndAppointmentDateAndAppointmentTimeAndActiveTrue(
-        request.doctorId(), date, time)) {
+        doctorId, date, time)) {
       throw new ConflictException("The doctor already has an appointment at this time");
     }
 
     if (appointmentRepository.existsByPatientIdAndAppointmentDateAndAppointmentTimeAndActiveTrue(
-        request.patientId(), date, time)) {
+        patientId, date, time)) {
       throw new ConflictException("The patient already has an appointment at this time");
     }
-
-    Appointment saved =
-        appointmentRepository.save(
-            new Appointment(
-                request.patientId(),
-                request.doctorId(),
-                statusOf(AppointmentState.BOOKED),
-                date,
-                time));
-
-    return AppointmentResponse.from(saved, null);
   }
 
   @Transactional(readOnly = true)
@@ -118,7 +168,6 @@ public class AppointmentService {
   public Page<AppointmentResponse> list(
       Integer doctorId, Integer patientId, LocalDate date, Pageable pageable) {
 
-    // Apply every supplied filter in combination.
     Page<Appointment> page;
 
     if (doctorId != null && patientId != null && date != null) {
@@ -148,19 +197,16 @@ public class AppointmentService {
       page = appointmentRepository.findAll(pageable);
     }
 
-    // Collect appointment IDs for the current page.
-    var appointments = page.getContent();
+    List<Appointment> appointments = page.getContent();
 
-    var appointmentIds = appointments.stream().map(Appointment::getId).toList();
+    List<Integer> appointmentIds = appointments.stream().map(Appointment::getId).toList();
 
-    // Fetch invoices in one query to avoid N+1 queries.
     Map<Integer, Invoice> invoicesByAppointment =
         appointmentIds.isEmpty()
             ? Map.of()
             : invoiceRepository.findByAppointmentIdIn(appointmentIds).stream()
                 .collect(Collectors.toMap(Invoice::getAppointmentId, Function.identity()));
 
-    // Attach invoice information to each appointment response.
     return page.map(appointment ->
         AppointmentResponse.from(appointment, invoicesByAppointment.get(appointment.getId())));
   }
