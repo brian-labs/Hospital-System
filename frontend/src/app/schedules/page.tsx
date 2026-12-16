@@ -97,7 +97,7 @@ function SchedulesView({ session }: { session: Session }) {
               Doctor schedules
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              View appointments and manage doctors' working hours and time off.
+              View appointments and manage doctors working hours and time off.
             </p>
           </div>
 

@@ -289,7 +289,7 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {can("APPOINTMENT_READ", permissions) && (
+            {can(permissions, "APPOINTMENT_READ") && (
               <Link
                 href="/appointments"
                 className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90"

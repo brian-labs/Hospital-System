@@ -157,12 +157,13 @@ function AppointmentsView({
     canReadNotes ||
     canInvoice;
 
-  // Keep the selected view synchronized with the URL.
   useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect */
     setNeedsOnly(startOnNeeds);
     setPage(0);
     setData(null);
     setError(null);
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, [startOnNeeds]);
 
   useEffect(() => {

@@ -232,7 +232,7 @@ function ServicesView({ session }: { session: Session }) {
                   </TableRow>
                 )}
 
-                {!services && error && (
+                 {!services && Boolean(error) && (
                   <TableRow>
                     <TableCell
                       colSpan={canWrite ? 4 : 3}
