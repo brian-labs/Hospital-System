@@ -42,14 +42,9 @@ type StatusAction = {
   confirm?: string;
 };
 
-// Mirrors the backend transition table.
 const ACTIONS: Record<AppointmentState, StatusAction[]> = {
   BOOKED: [
-    {
-      label: "Check in",
-      target: "CHECKED_IN",
-      variant: "default",
-    },
+    { label: "Check in", target: "CHECKED_IN", variant: "default" },
     {
       label: "Cancel",
       target: "CANCELLED",
@@ -84,26 +79,11 @@ const STATUS_BADGE: Record<
     variant: "default" | "secondary" | "outline" | "destructive";
   }
 > = {
-  BOOKED: {
-    label: "Booked",
-    variant: "secondary",
-  },
-  CHECKED_IN: {
-    label: "Checked in",
-    variant: "default",
-  },
-  COMPLETED: {
-    label: "Completed",
-    variant: "outline",
-  },
-  CANCELLED: {
-    label: "Cancelled",
-    variant: "destructive",
-  },
-  NO_SHOW: {
-    label: "No-show",
-    variant: "destructive",
-  },
+  BOOKED: { label: "Booked", variant: "secondary" },
+  CHECKED_IN: { label: "Checked in", variant: "default" },
+  COMPLETED: { label: "Completed", variant: "outline" },
+  CANCELLED: { label: "Cancelled", variant: "destructive" },
+  NO_SHOW: { label: "No-show", variant: "destructive" },
   RESCHEDULE_REQUIRED: {
     label: "Needs reschedule",
     variant: "outline",
@@ -120,7 +100,6 @@ export default function AppointmentsPage() {
 
 function AppointmentsRoute() {
   const session = useSession();
-
   const startOnNeeds =
     useSearchParams().get("filter") === "needs-reschedule";
 
@@ -146,23 +125,46 @@ function AppointmentsView({
   const [date, setDate] = useState("");
   const [page, setPage] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
-
   const [data, setData] =
     useState<PageResponse<Appointment> | null>(null);
 
   const [error, setError] = useState<unknown>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
-
   const [needsOnly, setNeedsOnly] = useState(startOnNeeds);
 
   const { doctors } = useDoctors(true);
 
   const patients = usePatientLookup(
-    data?.content.map((a) => a.patientId) ?? [],
+    data?.content.map((appointment) => appointment.patientId) ?? [],
     true
   );
 
-  // Load appointments.
+  const canWrite =
+    session.permissions.includes("APPOINTMENT_WRITE");
+  const canReschedule =
+    session.permissions.includes("APPOINTMENT_RESCHEDULE");
+  const canRecordNotes =
+    session.permissions.includes("VISITNOTE_WRITE");
+  const canReadNotes =
+    session.permissions.includes("VISITNOTE_READ");
+  const canInvoice =
+    session.permissions.includes("INVOICE_WRITE");
+
+  const showActions =
+    canWrite ||
+    canReschedule ||
+    canRecordNotes ||
+    canReadNotes ||
+    canInvoice;
+
+  // Keep the selected view synchronized with the URL.
+  useEffect(() => {
+    setNeedsOnly(startOnNeeds);
+    setPage(0);
+    setData(null);
+    setError(null);
+  }, [startOnNeeds]);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -199,8 +201,7 @@ function AppointmentsView({
     };
   }, [page, date, needsOnly, reloadKey]);
 
-  const isToday =
-    date !== "" && date === todayIso();
+  const isToday = date !== "" && date === todayIso();
 
   const dayLabel =
     date === ""
@@ -216,39 +217,23 @@ function AppointmentsView({
     setError(null);
     setDate(next);
     setReloadKey((key) => key + 1);
+
+    router.replace("/appointments");
   }
 
   function showNeedsReschedule() {
+    if (!canReschedule) return;
+
     setPage(0);
     setData(null);
     setError(null);
     setNeedsOnly(true);
+    setDate("");
     setReloadKey((key) => key + 1);
+
+    router.replace("/appointments?filter=needs-reschedule");
   }
 
-  const canWrite =
-    session.permissions.includes("APPOINTMENT_WRITE");
-
-  const canReschedule =
-    session.permissions.includes("APPOINTMENT_RESCHEDULE");
-
-  const canRecordNotes =
-    session.permissions.includes("VISITNOTE_WRITE");
-
-  const canReadNotes =
-    session.permissions.includes("VISITNOTE_READ");
-
-  const canInvoice =
-    session.permissions.includes("INVOICE_WRITE");
-
-  const showActions =
-    canWrite ||
-    canReschedule ||
-    canRecordNotes ||
-    canReadNotes ||
-    canInvoice;
-
-  // Change appointment status.
   async function changeStatus(
     appointment: Appointment,
     action: StatusAction
@@ -282,24 +267,20 @@ function AppointmentsView({
     }
   }
 
-  // Create invoice.
   async function createInvoice(appointment: Appointment) {
     setBusyId(appointment.appointmentId);
 
     try {
       const invoice = await api<Invoice>(
         `/api/invoices/from-appointment/${appointment.appointmentId}`,
-        {
-          method: "POST",
-        }
+        { method: "POST" }
       );
 
       toast.success("Invoice created");
       router.push(`/invoices/${invoice.invoiceId}`);
     } catch (e) {
       const alreadyBilled =
-        e instanceof ApiRequestError &&
-        e.status === 409;
+        e instanceof ApiRequestError && e.status === 409;
 
       toast.error(
         alreadyBilled
@@ -313,105 +294,199 @@ function AppointmentsView({
 
   function doctorName(id: number): string {
     return (
-      doctors.find((d) => d.doctorId === id)?.fullName ??
+      doctors.find((doctor) => doctor.doctorId === id)?.fullName ??
       `Doctor #${id}`
     );
   }
 
+  const viewTitle = needsOnly
+    ? "Rescheduling queue"
+    : date === ""
+      ? "All appointments"
+      : isToday
+        ? "Today's appointments"
+        : `Appointments on ${dateOnly(date)}`;
+
   return (
     <AppShell session={session}>
-      <div className="space-y-6">
-        {/* Page heading */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">
+      <div className="mx-auto max-w-[1500px] space-y-6">
+        {/* Page header */}
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <span>Outpatient</span>
+              <span>/</span>
+              <span className="text-foreground">Appointments</span>
+            </div>
+
+            <h1 className="text-3xl font-bold tracking-tight">
               Appointments
             </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Manage appointments, patient visits and scheduling.
+
+            <p className="max-w-2xl text-sm text-muted-foreground">
+              Manage patient appointments, doctor schedules, visits and
+              billing from one place.
             </p>
           </div>
 
           {canWrite && (
             <Link
               href="/appointments/new"
-              className={buttonVariants()}
+              className={buttonVariants({ size: "lg" })}
             >
+              <span className="mr-2 text-lg">+</span>
               Book appointment
             </Link>
           )}
         </div>
 
-        {/* Staff rescheduling reminder */}
+        {/* Rescheduling reminder */}
         {canReschedule && (
-          <Card className="border-amber-500/40 bg-amber-500/5 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="font-semibold">
-                  Rescheduling requires attention
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Review appointments affected by doctor unavailability
-                  and arrange new times for the affected patients.
-                </p>
+          <Card className="overflow-hidden border-amber-500/40 bg-amber-500/[0.04]">
+            <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-xl text-amber-600">
+                  !
+                </div>
+
+                <div className="space-y-1">
+                  <h2 className="font-semibold">
+                    Rescheduling requires attention
+                  </h2>
+
+                  <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                    Some appointments may have been affected by doctor
+                    unavailability. Review the queue and arrange new
+                    appointment times for affected patients.
+                  </p>
+                </div>
               </div>
 
-              <Link
-                href="/appointments?filter=needs-reschedule"
-                className={buttonVariants({ size: "sm" })}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={showNeedsReschedule}
+                disabled={needsOnly}
               >
-                Review queue
-              </Link>
+                {needsOnly ? "Viewing queue" : "Review queue"}
+                <span className="ml-2">→</span>
+              </Button>
             </div>
           </Card>
         )}
 
+        {/* Summary cards */}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Card className="p-5">
+            <div className="flex items-center justify-between">
+              <div className="text-sm font-medium text-muted-foreground">
+                {needsOnly
+                  ? "Appointments needing attention"
+                  : date === ""
+                    ? "Total appointments"
+                    : isToday
+                      ? "Today's appointments"
+                      : "Appointments on selected date"}
+              </div>
+
+              <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <span className="text-lg">▤</span>
+              </div>
+            </div>
+
+            <div className="mt-3">
+              <p className="text-3xl font-bold tabular-nums">
+                {data ? data.totalElements : "—"}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {data
+                  ? "Matching appointments"
+                  : "Loading appointment data"}
+              </p>
+            </div>
+          </Card>
+
+          <Card className="p-5">
+            <div className="flex items-center justify-between">
+              <div className="text-sm font-medium text-muted-foreground">
+                Current view
+              </div>
+
+              <div className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                <span className="text-lg">◷</span>
+              </div>
+            </div>
+
+            <div className="mt-3">
+              <p className="text-xl font-semibold">
+                {needsOnly
+                  ? "Needs reschedule"
+                  : date === ""
+                    ? "All dates"
+                    : isToday
+                      ? "Today"
+                      : dateOnly(date)}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {data
+                  ? `Page ${data.page + 1} of ${Math.max(data.totalPages, 1)}`
+                  : "Appointment register"}
+              </p>
+            </div>
+          </Card>
+        </div>
+
         {/* Filters */}
-        <Card className="p-4">
-          <div className="space-y-3">
+        <Card className="p-5">
+          <div className="flex flex-col gap-4">
             <div>
-              <h2 className="text-sm font-semibold">
-                Filter appointments
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                Find appointments by date or rescheduling status.
+              <h2 className="font-semibold">Find appointments</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Select a date or switch to the rescheduling queue.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                type="date"
-                className="w-auto"
-                value={date}
-                onChange={(e) => showDate(e.target.value)}
-              />
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  type="date"
+                  className="w-full sm:w-[190px]"
+                  value={date}
+                  onChange={(e) => showDate(e.target.value)}
+                  disabled={needsOnly}
+                />
 
-              <Button
-                variant={
-                  isToday && !needsOnly ? "default" : "outline"
-                }
-                aria-pressed={isToday && !needsOnly}
-                onClick={() => showDate(todayIso())}
-              >
-                Today
-              </Button>
+                <Button
+                  size="sm"
+                  variant={
+                    isToday && !needsOnly ? "default" : "outline"
+                  }
+                  aria-pressed={isToday && !needsOnly}
+                  onClick={() => showDate(todayIso())}
+                >
+                  Today
+                </Button>
 
-              <Button
-                variant={
-                  date === "" && !needsOnly ? "default" : "outline"
-                }
-                aria-pressed={date === "" && !needsOnly}
-                onClick={() => showDate("")}
-              >
-                All dates
-              </Button>
+                <Button
+                  size="sm"
+                  variant={
+                    date === "" && !needsOnly ? "default" : "outline"
+                  }
+                  aria-pressed={date === "" && !needsOnly}
+                  onClick={() => showDate("")}
+                >
+                  All dates
+                </Button>
+              </div>
 
               {canReschedule && (
                 <Button
+                  size="sm"
                   variant={needsOnly ? "default" : "outline"}
                   aria-pressed={needsOnly}
                   onClick={showNeedsReschedule}
                 >
+                  <span className="mr-2">!</span>
                   Needs reschedule
                 </Button>
               )}
@@ -419,298 +494,307 @@ function AppointmentsView({
           </div>
         </Card>
 
-        {/* Appointment summary */}
-        {data && (
-          <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
-            <div>
-              <p className="text-sm text-muted-foreground">
-                {needsOnly
-                  ? "Appointments requiring rescheduling"
-                  : date === ""
-                    ? "Total appointments"
-                    : `Appointments ${dayLabel}`}
-              </p>
+        {/* Register heading */}
+        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+          <div>
+            <h2 className="text-xl font-semibold tracking-tight">
+              {viewTitle}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {data
+                ? `Showing ${data.content.length} appointments on this page`
+                : "Appointment records"}
+            </p>
+          </div>
 
-              <p
-                className="mt-1 text-2xl font-semibold"
-                aria-live="polite"
-              >
-                {data.totalElements}
-              </p>
-            </div>
-
-            <Badge variant={needsOnly ? "outline" : "secondary"}>
+          {data && (
+            <Badge
+              variant={needsOnly ? "outline" : "secondary"}
+              className="w-fit"
+            >
               {needsOnly
-                ? "Needs reschedule"
+                ? "Rescheduling queue"
                 : date === ""
-                  ? "All dates"
+                  ? "All appointments"
                   : isToday
                     ? "Today"
-                    : "Selected date"}
+                    : "Filtered by date"}
             </Badge>
-          </Card>
-        )}
+          )}
+        </div>
 
         <ErrorAlert error={error} />
 
-        {/* Appointments table */}
-        <Card className="overflow-x-auto bg-background">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Date</TableHead>
-                <TableHead>Time</TableHead>
-                <TableHead>Patient</TableHead>
-                <TableHead>Doctor</TableHead>
-                <TableHead>Status</TableHead>
-                {showActions && (
-                  <TableHead>Actions</TableHead>
-                )}
-              </TableRow>
-            </TableHeader>
+        {/* Appointment table */}
+        <Card className="overflow-hidden bg-background">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/40 hover:bg-muted/40">
+                  <TableHead className="h-12 pl-5">Date</TableHead>
+                  <TableHead>Time</TableHead>
+                  <TableHead>Patient</TableHead>
+                  <TableHead>Doctor</TableHead>
+                  <TableHead>Status</TableHead>
+                  {showActions && (
+                    <TableHead className="pr-5">Actions</TableHead>
+                  )}
+                </TableRow>
+              </TableHeader>
 
-            <TableBody>
-              {data?.content.map((appointment) => {
-                const patient =
-                  patients[appointment.patientId];
+              <TableBody>
+                {data?.content.map((appointment) => {
+                  const patient = patients[appointment.patientId];
+                  const badge = STATUS_BADGE[appointment.status];
+                  const actions = ACTIONS[appointment.status];
 
-                const badge =
-                  STATUS_BADGE[appointment.status];
-
-                const actions =
-                  ACTIONS[appointment.status];
-
-                return (
-                  <TableRow
-                    key={appointment.appointmentId}
-                  >
-                    <TableCell>
-                      {appointment.appointmentDate}
-                    </TableCell>
-
-                    <TableCell className="font-mono">
-                      {hhmm(appointment.appointmentTime)}
-                    </TableCell>
-
-                    <TableCell>
-                      <div className="font-medium">
-                        {patient
-                          ? patient.fullName
-                          : `Patient #${appointment.patientId}`}
-                      </div>
-
-                      {patient && (
-                        <div className="font-mono text-xs text-muted-foreground">
-                          {patient.mrn}
-                        </div>
-                      )}
-                    </TableCell>
-
-                    <TableCell>
-                      {doctorName(appointment.doctorId)}
-                    </TableCell>
-
-                    <TableCell>
-                      {appointment.status ===
-                      "RESCHEDULE_REQUIRED" ? (
-                        <StatusBadge
-                          status={appointment.status}
-                        />
-                      ) : (
-                        <Badge variant={badge.variant}>
-                          {badge.label}
-                        </Badge>
-                      )}
-
-                      {appointment.rescheduledToAppointmentId !==
-                        null && (
-                        <div className="mt-1 text-xs text-muted-foreground">
-                          Moved to appointment #
-                          {appointment.rescheduledToAppointmentId}
-
-                          {appointment.rescheduledAt &&
-                            ` on ${new Date(
-                              appointment.rescheduledAt
-                            ).toLocaleDateString("en-KE", {
-                              dateStyle: "medium",
-                            })}`}
-                        </div>
-                      )}
-                    </TableCell>
-
-                    {showActions && (
-                      <TableCell>
-                        <div className="flex flex-wrap gap-2">
-                          {/* Status actions */}
-                          {canWrite &&
-                            actions.map((action) => (
-                              <Button
-                                key={action.target}
-                                size="sm"
-                                variant={action.variant}
-                                disabled={
-                                  busyId ===
-                                  appointment.appointmentId
-                                }
-                                onClick={() =>
-                                  changeStatus(
-                                    appointment,
-                                    action
-                                  )
-                                }
-                              >
-                                {action.label}
-                              </Button>
-                            ))}
-
-                          {/* Reschedule */}
-                          {appointment.status ===
-                            "RESCHEDULE_REQUIRED" &&
-                            canReschedule && (
-                              <Link
-                                href={`/appointments/new?reschedule=${appointment.appointmentId}`}
-                                className={buttonVariants({
-                                  size: "sm",
-                                })}
-                              >
-                                Reschedule
-                              </Link>
-                            )}
-
-                          {/* Record visit note */}
-                          {appointment.status ===
-                            "CHECKED_IN" &&
-                            canRecordNotes && (
-                              <Link
-                                href={`/appointments/${appointment.appointmentId}/visit-note`}
-                                className={buttonVariants({
-                                  size: "sm",
-                                })}
-                              >
-                                Record note
-                              </Link>
-                            )}
-
-                          {/* View visit note */}
-                          {appointment.status ===
-                            "COMPLETED" &&
-                            canReadNotes && (
-                              <Link
-                                href={`/appointments/${appointment.appointmentId}/visit-note`}
-                                className={buttonVariants({
-                                  size: "sm",
-                                  variant: "outline",
-                                })}
-                              >
-                                View note
-                              </Link>
-                            )}
-
-                          {/* Invoice actions */}
-                          {appointment.status ===
-                            "COMPLETED" &&
-                            canInvoice &&
-                            (appointment.invoiceId !== null ? (
-                              <Link
-                                href={`/invoices/${appointment.invoiceId}`}
-                                className={buttonVariants({
-                                  size: "sm",
-                                  variant: "outline",
-                                })}
-                              >
-                                View invoice
-                                {appointment.invoiceStatus ===
-                                "PAID"
-                                  ? " · Paid"
-                                  : appointment.invoiceStatus ===
-                                      "PARTIALLY_PAID"
-                                    ? " · Partially paid"
-                                    : appointment.invoiceStatus ===
-                                        "CANCELLED"
-                                      ? " · Cancelled"
-                                      : " · Unpaid"}
-                              </Link>
-                            ) : (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                disabled={
-                                  busyId ===
-                                  appointment.appointmentId
-                                }
-                                onClick={() =>
-                                  createInvoice(appointment)
-                                }
-                              >
-                                Create invoice
-                              </Button>
-                            ))}
-                        </div>
+                  return (
+                    <TableRow
+                      key={appointment.appointmentId}
+                      className="transition-colors hover:bg-muted/30"
+                    >
+                      <TableCell className="whitespace-nowrap pl-5 font-medium">
+                        {appointment.appointmentDate}
                       </TableCell>
-                    )}
+
+                      <TableCell className="whitespace-nowrap font-mono text-sm">
+                        {hhmm(appointment.appointmentTime)}
+                      </TableCell>
+
+                      <TableCell className="min-w-[190px]">
+                        <div className="font-medium">
+                          <Link
+                            href={`/patients/${appointment.patientId}`}
+                            className="transition-colors hover:text-primary hover:underline"
+                          >
+                            {patient
+                              ? patient.fullName
+                              : `Patient #${appointment.patientId}`}
+                          </Link>
+                        </div>
+
+                        {patient && (
+                          <div className="mt-1 font-mono text-xs text-muted-foreground">
+                            {patient.mrn}
+                          </div>
+                        )}
+                      </TableCell>
+
+                      <TableCell className="min-w-[160px]">
+                        <Link
+                          href={`/doctors/${appointment.doctorId}`}
+                          className="font-medium transition-colors hover:text-primary hover:underline"
+                        >
+                          {doctorName(appointment.doctorId)}
+                        </Link>
+                      </TableCell>
+
+                      <TableCell className="min-w-[150px]">
+                        {appointment.status === "RESCHEDULE_REQUIRED" ? (
+                          <StatusBadge status={appointment.status} />
+                        ) : (
+                          <Badge variant={badge.variant} className="whitespace-nowrap">
+                            {badge.label}
+                          </Badge>
+                        )}
+
+                        {appointment.rescheduledToAppointmentId !== null && (
+                          <div className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                            Moved to appointment #
+                            {appointment.rescheduledToAppointmentId}
+
+                            {appointment.rescheduledAt &&
+                              ` on ${new Date(
+                                appointment.rescheduledAt
+                              ).toLocaleDateString("en-KE", {
+                                dateStyle: "medium",
+                              })}`}
+                          </div>
+                        )}
+                      </TableCell>
+
+                      {showActions && (
+                        <TableCell className="min-w-[180px] pr-5">
+                          <div className="flex flex-wrap gap-2">
+                            {canWrite &&
+                              actions.map((action) => (
+                                <Button
+                                  key={action.target}
+                                  size="sm"
+                                  variant={action.variant}
+                                  disabled={busyId === appointment.appointmentId}
+                                  onClick={() => changeStatus(appointment, action)}
+                                >
+                                  {action.label}
+                                </Button>
+                              ))}
+
+                            {appointment.status === "RESCHEDULE_REQUIRED" &&
+                              canReschedule && (
+                                <Link
+                                  href={`/appointments/new?reschedule=${appointment.appointmentId}`}
+                                  className={buttonVariants({ size: "sm" })}
+                                >
+                                  Reschedule
+                                </Link>
+                              )}
+
+                            {appointment.status === "CHECKED_IN" &&
+                              canRecordNotes && (
+                                <Link
+                                  href={`/appointments/${appointment.appointmentId}/visit-note`}
+                                  className={buttonVariants({ size: "sm" })}
+                                >
+                                  Record note
+                                </Link>
+                              )}
+
+                            {appointment.status === "COMPLETED" &&
+                              canReadNotes && (
+                                <Link
+                                  href={`/appointments/${appointment.appointmentId}/visit-note`}
+                                  className={buttonVariants({
+                                    size: "sm",
+                                    variant: "outline",
+                                  })}
+                                >
+                                  View note
+                                </Link>
+                              )}
+
+                            {appointment.status === "COMPLETED" &&
+                              canInvoice &&
+                              (appointment.invoiceId !== null ? (
+                                <Link
+                                  href={`/invoices/${appointment.invoiceId}`}
+                                  className={buttonVariants({
+                                    size: "sm",
+                                    variant: "outline",
+                                  })}
+                                >
+                                  View invoice
+                                  {appointment.invoiceStatus === "PAID"
+                                    ? " · Paid"
+                                    : appointment.invoiceStatus === "PARTIALLY_PAID"
+                                      ? " · Partially paid"
+                                      : appointment.invoiceStatus === "CANCELLED"
+                                        ? " · Cancelled"
+                                        : " · Unpaid"}
+                                </Link>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={busyId === appointment.appointmentId}
+                                  onClick={() => createInvoice(appointment)}
+                                >
+                                  Create invoice
+                                </Button>
+                              ))}
+                          </div>
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  );
+                })}
+
+                {data && data.content.length === 0 && (
+                  <TableRow>
+                    <TableCell
+                      colSpan={showActions ? 6 : 5}
+                      className="h-64 text-center"
+                    >
+                      <div className="mx-auto flex max-w-sm flex-col items-center gap-3">
+                        <div className="flex size-12 items-center justify-center rounded-full bg-muted text-2xl text-muted-foreground">
+                          ▤
+                        </div>
+
+                        <div>
+                          <p className="font-semibold">
+                            {needsOnly
+                              ? "No appointments need rescheduling"
+                              : date === ""
+                                ? "No appointments found"
+                                : isToday
+                                  ? "No appointments today"
+                                  : `No appointments ${dayLabel}`}
+                          </p>
+
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            {needsOnly
+                              ? "There are currently no appointments in the rescheduling queue."
+                              : canWrite
+                                ? "You can book a new appointment when needed."
+                                : "Try changing your selected date or filter."}
+                          </p>
+                        </div>
+
+                        {!needsOnly && canWrite && (
+                          <Link
+                            href="/appointments/new"
+                            className={buttonVariants({
+                              size: "sm",
+                              variant: "outline",
+                            })}
+                          >
+                            Book appointment
+                          </Link>
+                        )}
+                      </div>
+                    </TableCell>
                   </TableRow>
-                );
-              })}
+                )}
 
-              {/* Empty state */}
-              {data && data.content.length === 0 && (
-                <TableRow>
-                  <TableCell
-                    colSpan={showActions ? 6 : 5}
-                    className="py-10 text-center text-muted-foreground"
-                  >
-                    {needsOnly
-                      ? "No appointments need rescheduling"
-                      : date === ""
-                        ? "No appointments found"
-                        : isToday
-                          ? canWrite
-                            ? "No appointments today. Use Book appointment to add one."
-                            : "No appointments today"
-                          : `No appointments ${dayLabel}`}
-                  </TableCell>
-                </TableRow>
-              )}
-
-              {/* Loading state */}
-              {!data && !error && (
-                <TableRow>
-                  <TableCell
-                    colSpan={showActions ? 6 : 5}
-                    className="py-10 text-center text-muted-foreground"
-                  >
-                    Loading appointments...
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
+                {!data && !error && (
+                  <TableRow>
+                    <TableCell
+                      colSpan={showActions ? 6 : 5}
+                      className="h-40 text-center text-sm text-muted-foreground"
+                    >
+                      Loading appointments...
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </Card>
 
         {/* Pagination */}
         {data && data.totalPages > 1 && (
-          <div className="flex items-center justify-end gap-3 text-sm text-muted-foreground">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page === 0}
-              onClick={() => setPage(page - 1)}
-            >
-              Previous
-            </Button>
+          <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted-foreground">
+              Page{" "}
+              <span className="font-medium text-foreground">
+                {data.page + 1}
+              </span>{" "}
+              of{" "}
+              <span className="font-medium text-foreground">
+                {data.totalPages}
+              </span>
+              {" · "}
+              {data.totalElements} total appointments
+            </p>
 
-            <span>
-              Page {data.page + 1} of {data.totalPages}
-            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page === 0}
+                onClick={() => setPage(page - 1)}
+              >
+                ← Previous
+              </Button>
 
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page + 1 >= data.totalPages}
-              onClick={() => setPage(page + 1)}
-            >
-              Next
-            </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page + 1 >= data.totalPages}
+                onClick={() => setPage(page + 1)}
+              >
+                Next →
+              </Button>
+            </div>
           </div>
         )}
       </div>
