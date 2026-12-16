@@ -112,9 +112,9 @@ export type Appointment = {
   status: AppointmentState;
   invoiceId: number | null;
   invoiceStatus: InvoiceState | null;
- rescheduledToAppointmentId: number | null;
+  rescheduledToAppointmentId: number | null;
   rescheduledByStaffId: number | null;
-scheduledAt: string | null;
+  rescheduledAt: string | null;
 };
 
 export type BookAppointmentRequest = {
