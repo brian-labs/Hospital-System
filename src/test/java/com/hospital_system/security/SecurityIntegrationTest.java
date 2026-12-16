@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.hospital_system.outpatient.dto.AppointmentRescheduleHistoryResponse;
 import com.hospital_system.outpatient.dto.RescheduleAppointmentRequest;
 import com.hospital_system.outpatient.service.AppointmentService;
 import java.util.List;
@@ -14,6 +15,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -113,6 +116,7 @@ class SecurityIntegrationTest {
     when(appointmentService.reschedule(
             eq(1), any(Integer.class), any(RescheduleAppointmentRequest.class)))
         .thenReturn(null);
+
     mockMvc
         .perform(
             post("/api/appointments/1/reschedule")
@@ -126,6 +130,34 @@ class SecurityIntegrationTest {
                       "appointmentTime": "09:00:00"
                     }
                     """))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void rescheduleHistoryWithoutToken_isUnauthorized() throws Exception {
+    mockMvc
+        .perform(get("/api/appointments/reschedule-history"))
+        .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void rescheduleHistoryWithoutPermission_isForbidden() throws Exception {
+    mockMvc
+        .perform(
+            get("/api/appointments/reschedule-history")
+                .header("Authorization", bearer(List.of("APPOINTMENT_READ"))))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void rescheduleHistoryWithPermission_isAllowed() throws Exception {
+    when(appointmentService.listRescheduleHistory(any(Pageable.class)))
+        .thenReturn(Page.<AppointmentRescheduleHistoryResponse>empty());
+
+    mockMvc
+        .perform(
+            get("/api/appointments/reschedule-history")
+                .header("Authorization", bearer(List.of("APPOINTMENT_RESCHEDULE"))))
         .andExpect(status().isOk());
   }
 }

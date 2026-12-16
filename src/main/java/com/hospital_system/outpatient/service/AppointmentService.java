@@ -5,7 +5,10 @@ import com.hospital_system.common.exception.ConflictException;
 import com.hospital_system.common.exception.NotFoundException;
 import com.hospital_system.finance.entity.Invoice;
 import com.hospital_system.finance.repository.InvoiceRepository;
+import com.hospital_system.hr.entity.Staff;
+import com.hospital_system.hr.repository.StaffRepository;
 import com.hospital_system.hr.service.DoctorService;
+import com.hospital_system.outpatient.dto.AppointmentRescheduleHistoryResponse;
 import com.hospital_system.outpatient.dto.AppointmentRescheduleResponse;
 import com.hospital_system.outpatient.dto.AppointmentResponse;
 import com.hospital_system.outpatient.dto.BookAppointmentRequest;
@@ -41,9 +44,11 @@ public class AppointmentService {
   private final Clock clock;
   private final InvoiceRepository invoiceRepository;
   private final DoctorUnavailabilityRepository unavailabilityRepository;
+  private final StaffRepository staffRepository;
 
   public AppointmentService(
       AppointmentRepository appointmentRepository,
+      StaffRepository staffRepository,
       AppointmentStatusRepository statusRepository,
       PatientService patientService,
       DoctorService doctorService,
@@ -53,6 +58,7 @@ public class AppointmentService {
       DoctorUnavailabilityRepository unavailabilityRepository) {
 
     this.appointmentRepository = appointmentRepository;
+    this.staffRepository = staffRepository;
     this.statusRepository = statusRepository;
     this.patientService = patientService;
     this.doctorService = doctorService;
@@ -173,32 +179,23 @@ public class AppointmentService {
       page =
           appointmentRepository.findByDoctorIdAndPatientIdAndAppointmentDate(
               doctorId, patientId, date, pageable);
-
     } else if (doctorId != null && patientId != null) {
       page = appointmentRepository.findByDoctorIdAndPatientId(doctorId, patientId, pageable);
-
     } else if (doctorId != null && date != null) {
       page = appointmentRepository.findByDoctorIdAndAppointmentDate(doctorId, date, pageable);
-
     } else if (patientId != null && date != null) {
       page = appointmentRepository.findByPatientIdAndAppointmentDate(patientId, date, pageable);
-
     } else if (doctorId != null) {
       page = appointmentRepository.findByDoctorId(doctorId, pageable);
-
     } else if (patientId != null) {
       page = appointmentRepository.findByPatientId(patientId, pageable);
-
     } else if (date != null) {
       page = appointmentRepository.findByAppointmentDate(date, pageable);
-
     } else {
       page = appointmentRepository.findAll(pageable);
     }
 
-    List<Appointment> appointments = page.getContent();
-
-    List<Integer> appointmentIds = appointments.stream().map(Appointment::getId).toList();
+    List<Integer> appointmentIds = page.getContent().stream().map(Appointment::getId).toList();
 
     Map<Integer, Invoice> invoicesByAppointment =
         appointmentIds.isEmpty()
@@ -260,10 +257,44 @@ public class AppointmentService {
 
   @Transactional(readOnly = true)
   public Page<AppointmentResponse> listRequiringReschedule(Pageable pageable) {
-
     return appointmentRepository
         .findByStatus_StatusName(AppointmentState.RESCHEDULE_REQUIRED.name(), pageable)
-        .map(
-            appointment -> AppointmentResponse.from(appointment, findInvoice(appointment.getId())));
+        .map(appointment -> AppointmentResponse.from(appointment, null));
+  }
+
+  @Transactional(readOnly = true)
+  public Page<AppointmentRescheduleHistoryResponse> listRescheduleHistory(Pageable pageable) {
+
+    return appointmentRepository
+        .findByRescheduledToAppointmentIdIsNotNullAndRescheduledByStaffIdIsNotNullAndRescheduledAtIsNotNull(
+            pageable)
+        .map(original -> {
+          Appointment replacement =
+              appointmentRepository
+                  .findById(original.getRescheduledToAppointmentId())
+                  .orElseThrow(() ->
+                      new NotFoundException(
+                          "Replacement appointment", original.getRescheduledToAppointmentId()));
+
+          Staff staff =
+              staffRepository
+                  .findById(original.getRescheduledByStaffId())
+                  .orElseThrow(
+                      () -> new NotFoundException("Staff", original.getRescheduledByStaffId()));
+
+          return new AppointmentRescheduleHistoryResponse(
+              original.getId(),
+              replacement.getId(),
+              original.getPatientId(),
+              original.getDoctorId(),
+              original.getAppointmentDate(),
+              original.getAppointmentTime(),
+              replacement.getDoctorId(),
+              replacement.getAppointmentDate(),
+              replacement.getAppointmentTime(),
+              staff.getId(),
+              staff.getFirstName() + " " + staff.getLastName(),
+              original.getRescheduledAt());
+        });
   }
 }

@@ -3,6 +3,7 @@ package com.hospital_system.outpatient.controller;
 import com.hospital_system.common.api.ApiResponse;
 import com.hospital_system.common.api.PageResponse;
 import com.hospital_system.common.security.CurrentUser;
+import com.hospital_system.outpatient.dto.AppointmentRescheduleHistoryResponse;
 import com.hospital_system.outpatient.dto.AppointmentRescheduleResponse;
 import com.hospital_system.outpatient.dto.AppointmentResponse;
 import com.hospital_system.outpatient.dto.BookAppointmentRequest;
@@ -91,5 +92,13 @@ public class AppointmentController {
           Pageable pageable) {
 
     return ApiResponse.ok(PageResponse.from(appointmentService.listRequiringReschedule(pageable)));
+  }
+
+  @PreAuthorize("hasAuthority('APPOINTMENT_RESCHEDULE')")
+  @GetMapping("/reschedule-history")
+  public ApiResponse<PageResponse<AppointmentRescheduleHistoryResponse>> listRescheduleHistory(
+      @PageableDefault(size = 20, sort = "rescheduledAt", direction = Sort.Direction.DESC)
+          Pageable pageable) {
+    return ApiResponse.ok(PageResponse.from(appointmentService.listRescheduleHistory(pageable)));
   }
 }

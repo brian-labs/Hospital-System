@@ -11,7 +11,10 @@ import com.hospital_system.common.exception.BusinessRuleException;
 import com.hospital_system.common.exception.ConflictException;
 import com.hospital_system.common.exception.NotFoundException;
 import com.hospital_system.finance.repository.InvoiceRepository;
+import com.hospital_system.hr.entity.Staff;
+import com.hospital_system.hr.repository.StaffRepository;
 import com.hospital_system.hr.service.DoctorService;
+import com.hospital_system.outpatient.dto.AppointmentRescheduleHistoryResponse;
 import com.hospital_system.outpatient.dto.AppointmentResponse;
 import com.hospital_system.outpatient.dto.BookAppointmentRequest;
 import com.hospital_system.outpatient.dto.RescheduleAppointmentRequest;
@@ -51,6 +54,8 @@ class AppointmentServiceTest {
   @Mock ScheduleService scheduleService;
   @Mock InvoiceRepository invoiceRepository;
   @Mock DoctorUnavailabilityRepository unavailabilityRepository;
+  @Mock StaffRepository staffRepository;
+  @Mock Staff staff;
 
   // "now" is Wednesday 9 December 2026, 08:00
   private final Clock clock = Clock.fixed(Instant.parse("2026-12-09T08:00:00Z"), ZoneOffset.UTC);
@@ -71,6 +76,7 @@ class AppointmentServiceTest {
     service =
         new AppointmentService(
             appointmentRepository,
+            staffRepository,
             statusRepository,
             patientService,
             doctorService,
@@ -378,8 +384,6 @@ class AppointmentServiceTest {
             AppointmentState.RESCHEDULE_REQUIRED.name(), PAGE))
         .thenReturn(queue);
 
-    when(invoiceRepository.findByAppointmentIdIn(List.of(10))).thenReturn(List.of());
-
     Page<AppointmentResponse> result = service.listRequiringReschedule(PAGE);
 
     assertThat(result.getTotalElements()).isEqualTo(1);
@@ -407,5 +411,64 @@ class AppointmentServiceTest {
 
     assertThat(result.getContent()).isEmpty();
     assertThat(result.getTotalElements()).isZero();
+  }
+
+  @Test
+  void listRescheduleHistory_returnsOriginalReplacementAndStaffDetails() {
+    Appointment original = appointment(AppointmentState.RESCHEDULE_REQUIRED, NEXT_MONDAY, "09:00");
+
+    Instant rescheduledAt = Instant.parse("2026-12-16T08:00:00Z");
+    original.linkReplacement(11, STAFF_ID, rescheduledAt);
+
+    Appointment replacement = appointment(AppointmentState.BOOKED, NEXT_MONDAY, "10:00");
+
+    ReflectionTestUtils.setField(replacement, "id", 11);
+
+    when(appointmentRepository
+            .findByRescheduledToAppointmentIdIsNotNullAndRescheduledByStaffIdIsNotNullAndRescheduledAtIsNotNull(
+                PAGE))
+        .thenReturn(new PageImpl<>(List.of(original), PAGE, 1));
+
+    when(appointmentRepository.findById(11)).thenReturn(Optional.of(replacement));
+
+    when(staffRepository.findById(STAFF_ID)).thenReturn(Optional.of(staff));
+
+    when(staff.getId()).thenReturn(STAFF_ID);
+    when(staff.getFirstName()).thenReturn("Reception");
+    when(staff.getLastName()).thenReturn("User");
+
+    Page<AppointmentRescheduleHistoryResponse> result = service.listRescheduleHistory(PAGE);
+
+    assertThat(result.getTotalElements()).isEqualTo(1);
+
+    AppointmentRescheduleHistoryResponse response = result.getContent().get(0);
+
+    assertThat(response.originalAppointmentId()).isEqualTo(10);
+    assertThat(response.replacementAppointmentId()).isEqualTo(11);
+    assertThat(response.patientId()).isEqualTo(1);
+    assertThat(response.originalDoctorId()).isEqualTo(2);
+    assertThat(response.replacementDoctorId()).isEqualTo(2);
+    assertThat(response.rescheduledByStaffId()).isEqualTo(STAFF_ID);
+    assertThat(response.rescheduledByStaffName()).isEqualTo("Reception User");
+    assertThat(response.rescheduledAt()).isEqualTo(rescheduledAt);
+
+    verify(appointmentRepository).findById(11);
+    verify(staffRepository).findById(STAFF_ID);
+  }
+
+  @Test
+  void listRescheduleHistory_whenHistoryIsEmpty_returnsEmptyPage() {
+    when(appointmentRepository
+            .findByRescheduledToAppointmentIdIsNotNullAndRescheduledByStaffIdIsNotNullAndRescheduledAtIsNotNull(
+                PAGE))
+        .thenReturn(Page.empty());
+
+    Page<AppointmentRescheduleHistoryResponse> result = service.listRescheduleHistory(PAGE);
+
+    assertThat(result.getContent()).isEmpty();
+    assertThat(result.getTotalElements()).isZero();
+
+    verify(appointmentRepository, never()).findById(any());
+    verify(staffRepository, never()).findById(any());
   }
 }

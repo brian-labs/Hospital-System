@@ -58,6 +58,14 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Intege
   @EntityGraph(attributePaths = "status")
   Page<Appointment> findByStatus_StatusName(String statusName, Pageable pageable);
 
+  @EntityGraph(attributePaths = "status")
+  Page<Appointment> findByRescheduledToAppointmentIdIsNotNull(Pageable pageable);
+
+  @EntityGraph(attributePaths = "status")
+  Page<Appointment>
+      findByRescheduledToAppointmentIdIsNotNullAndRescheduledByStaffIdIsNotNullAndRescheduledAtIsNotNull(
+          Pageable pageable);
+
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query(
       """
