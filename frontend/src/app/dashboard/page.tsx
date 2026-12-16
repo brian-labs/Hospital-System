@@ -112,6 +112,23 @@ export default function DashboardPage() {
   const canSeeAppointments = can(perms, "APPOINTMENT_READ");
   const [appointments, setAppointments] = useState<Appointment[] | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [needReschedule, setNeedReschedule] = useState<number | null>(null);
+  const canReschedule = can(perms, "APPOINTMENT_RESCHEDULE");
+
+  useEffect(() => {
+    if (!session || !canReschedule) return;
+    let cancelled = false;
+    api<PageResponse<Appointment>>("/api/appointments/reschedule-required?size=1")
+      .then((page) => {
+        if (!cancelled) setNeedReschedule(page.totalElements);
+      })
+      .catch(() => {
+        // the notice is optional
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session, canReschedule]);
 
   useEffect(() => {
     if (!session || !canSeeAppointments) return;
@@ -184,6 +201,23 @@ export default function DashboardPage() {
           </p>
         </div>
       </div>
+
+ 
+      {needReschedule !== null && needReschedule > 0 && (
+        <Link
+          href="/appointments?filter=needs-reschedule"
+          className="flex items-center justify-between gap-3 rounded-xl border border-orange-600/30 bg-orange-50 px-5 py-3 text-orange-900"
+        >
+          <span className="font-medium">
+            {needReschedule} {needReschedule === 1 ? "patient needs" : "patients need"} a new
+            appointment time
+          </span>
+          <span className="flex items-center gap-1 text-sm font-semibold">
+            Review <ArrowRight className="size-4" aria-hidden />
+          </span>
+        </Link>
+     )}
+
 
       {/* Quick actions */}
       {actions.length > 0 && (

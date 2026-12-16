@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
+
 import { AppShell } from "@/components/app-shell";
 import { ErrorAlert } from "@/components/error-alert";
+import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -18,12 +20,18 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+
 import { api, ApiRequestError } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { useDoctors, usePatientLookup } from "@/lib/lookups";
 import { dateOnly } from "@/lib/format";
 import { hhmm, todayIso } from "@/lib/slots";
-import type { Appointment, AppointmentState, Invoice, PageResponse } from "@/lib/types";
+import type {
+  Appointment,
+  AppointmentState,
+  Invoice,
+  PageResponse,
+} from "@/lib/types";
 import type { Session } from "@/lib/session";
 import { useSession } from "@/lib/useSession";
 
@@ -34,10 +42,14 @@ type StatusAction = {
   confirm?: string;
 };
 
-// Mirrors the backend transition table. Completing is done by recording the visit note.
+// Mirrors the backend transition table.
 const ACTIONS: Record<AppointmentState, StatusAction[]> = {
   BOOKED: [
-    { label: "Check in", target: "CHECKED_IN", variant: "default" },
+    {
+      label: "Check in",
+      target: "CHECKED_IN",
+      variant: "default",
+    },
     {
       label: "Cancel",
       target: "CANCELLED",
@@ -55,45 +67,125 @@ const ACTIONS: Record<AppointmentState, StatusAction[]> = {
   COMPLETED: [],
   CANCELLED: [],
   NO_SHOW: [],
+
+  // The patient is moved using the Reschedule button.
+  // Cancel removes the appointment instead.
+  RESCHEDULE_REQUIRED: [
+    {
+      label: "Cancel",
+      target: "CANCELLED",
+      variant: "outline",
+      confirm: "Cancel this appointment?",
+    },
+  ],
 };
 
 const STATUS_BADGE: Record<
   AppointmentState,
-  { label: string; variant: "default" | "secondary" | "outline" | "destructive" }
+  {
+    label: string;
+    variant: "default" | "secondary" | "outline" | "destructive";
+  }
 > = {
-  BOOKED: { label: "Booked", variant: "secondary" },
-  CHECKED_IN: { label: "Checked in", variant: "default" },
-  COMPLETED: { label: "Completed", variant: "outline" },
-  CANCELLED: { label: "Cancelled", variant: "destructive" },
-  NO_SHOW: { label: "No-show", variant: "destructive" },
+  BOOKED: {
+    label: "Booked",
+    variant: "secondary",
+  },
+  CHECKED_IN: {
+    label: "Checked in",
+    variant: "default",
+  },
+  COMPLETED: {
+    label: "Completed",
+    variant: "outline",
+  },
+  CANCELLED: {
+    label: "Cancelled",
+    variant: "destructive",
+  },
+  NO_SHOW: {
+    label: "No-show",
+    variant: "destructive",
+  },
+  RESCHEDULE_REQUIRED: {
+    label: "Needs reschedule",
+    variant: "outline",
+  },
 };
 
 export default function AppointmentsPage() {
-  const session = useSession();
-  // The view only mounts in the browser once the session is known, so reading the
-  // current date in its initial state never happens during the build-time prerender.
-  if (!session) return null;
-  return <AppointmentsView session={session} />;
+  return (
+    <Suspense fallback={null}>
+      <AppointmentsRoute />
+    </Suspense>
+  );
 }
 
-function AppointmentsView({ session }: { session: Session }) {
+function AppointmentsRoute() {
+  const session = useSession();
+
+  const startOnNeeds =
+    useSearchParams().get("filter") === "needs-reschedule";
+
+  if (!session) return null;
+
+  return (
+    <AppointmentsView
+      session={session}
+      startOnNeeds={startOnNeeds}
+    />
+  );
+}
+
+function AppointmentsView({
+  session,
+  startOnNeeds,
+}: {
+  session: Session;
+  startOnNeeds: boolean;
+}) {
   const router = useRouter();
+
   const [date, setDate] = useState("");
   const [page, setPage] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
-  const [data, setData] = useState<PageResponse<Appointment> | null>(null);
+
+  const [data, setData] =
+    useState<PageResponse<Appointment> | null>(null);
+
   const [error, setError] = useState<unknown>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
 
-  const { doctors } = useDoctors(true);
-  const patients = usePatientLookup(data?.content.map((a) => a.patientId) ?? [], true);
+  // true = show only appointments that lost their slot.
+  const [needsOnly, setNeedsOnly] = useState(startOnNeeds);
 
+  const { doctors } = useDoctors(true);
+
+  const patients = usePatientLookup(
+    data?.content.map((a) => a.patientId) ?? [],
+    true
+  );
+
+  // Load appointments.
   useEffect(() => {
     let cancelled = false;
-    const params = new URLSearchParams({ page: String(page), size: "20" });
-    if (date) params.set("date", date);
 
-    api<PageResponse<Appointment>>(`/api/appointments?${params.toString()}`)
+    const params = new URLSearchParams({
+      page: String(page),
+      size: "20",
+    });
+
+    if (date && !needsOnly) {
+      params.set("date", date);
+    }
+
+    const path = needsOnly
+      ? "/api/appointments/reschedule-required"
+      : "/api/appointments";
+
+    api<PageResponse<Appointment>>(
+      `${path}?${params.toString()}`
+    )
       .then((result) => {
         if (!cancelled) {
           setData(result);
@@ -101,43 +193,97 @@ function AppointmentsView({ session }: { session: Session }) {
         }
       })
       .catch((e) => {
-        if (!cancelled) setError(e);
+        if (!cancelled) {
+          setError(e);
+        }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [page, date, reloadKey]);
+  }, [page, date, needsOnly, reloadKey]);
 
-  // which day the list is showing, in words, for the count and the empty message
-  const isToday = date !== "" && date === todayIso();
-  const dayLabel = date === "" ? "" : isToday ? "today" : `on ${dateOnly(date)}`;
+  const isToday =
+    date !== "" && date === todayIso();
+
+  const dayLabel =
+    date === ""
+      ? ""
+      : isToday
+        ? "today"
+        : `on ${dateOnly(date)}`;
 
   function showDate(next: string) {
+    setNeedsOnly(false);
     setPage(0);
-    // clear the old rows so they are never shown under the new date
+
     setData(null);
     setError(null);
+
     setDate(next);
-    // picking the same date again (for example Today twice) still refreshes the list
+
     setReloadKey((key) => key + 1);
   }
 
-  const canWrite = session.permissions.includes("APPOINTMENT_WRITE");
-  const canRecordNotes = session.permissions.includes("VISITNOTE_WRITE");
-  const canReadNotes = session.permissions.includes("VISITNOTE_READ");
-  const canInvoice = session.permissions.includes("INVOICE_WRITE");
-  const showActions = canWrite || canRecordNotes || canReadNotes || canInvoice;
+  function showNeedsReschedule() {
+    setPage(0);
+    setData(null);
+    setError(null);
 
-  async function changeStatus(appointment: Appointment, action: StatusAction) {
-    if (action.confirm && !window.confirm(action.confirm)) return;
+    setNeedsOnly(true);
+
+    setReloadKey((key) => key + 1);
+  }
+
+  const canWrite =
+    session.permissions.includes("APPOINTMENT_WRITE");
+
+  const canReschedule =
+    session.permissions.includes("APPOINTMENT_RESCHEDULE");
+
+  const canRecordNotes =
+    session.permissions.includes("VISITNOTE_WRITE");
+
+  const canReadNotes =
+    session.permissions.includes("VISITNOTE_READ");
+
+  const canInvoice =
+    session.permissions.includes("INVOICE_WRITE");
+
+  const showActions =
+    canWrite ||
+    canReschedule ||
+    canRecordNotes ||
+    canReadNotes ||
+    canInvoice;
+
+  // Change appointment status.
+  async function changeStatus(
+    appointment: Appointment,
+    action: StatusAction
+  ) {
+    if (
+      action.confirm &&
+      !window.confirm(action.confirm)
+    ) {
+      return;
+    }
+
     setBusyId(appointment.appointmentId);
+
     try {
-      await api<Appointment>(`/api/appointments/${appointment.appointmentId}/status`, {
-        method: "PATCH",
-        body: JSON.stringify({ status: action.target }),
-      });
+      await api<Appointment>(
+        `/api/appointments/${appointment.appointmentId}/status`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            status: action.target,
+          }),
+        }
+      );
+
       toast.success(`${action.label}: done`);
+
       setReloadKey((key) => key + 1);
     } catch (e) {
       toast.error(errorMessage(e));
@@ -145,39 +291,62 @@ function AppointmentsView({ session }: { session: Session }) {
       setBusyId(null);
     }
   }
+
+  // Create invoice.
   async function createInvoice(appointment: Appointment) {
     setBusyId(appointment.appointmentId);
+
     try {
       const invoice = await api<Invoice>(
         `/api/invoices/from-appointment/${appointment.appointmentId}`,
-        { method: "POST" },
+        {
+          method: "POST",
+        }
       );
+
       toast.success("Invoice created");
+
       router.push(`/invoices/${invoice.invoiceId}`);
     } catch (e) {
-      const alreadyBilled = e instanceof ApiRequestError && e.status === 409;
-      toast.error(alreadyBilled ? `${errorMessage(e)}. Find it under Invoices.` : errorMessage(e));
+      const alreadyBilled =
+        e instanceof ApiRequestError &&
+        e.status === 409;
+
+      toast.error(
+        alreadyBilled
+          ? `${errorMessage(e)}. Find it under Invoices.`
+          : errorMessage(e)
+      );
     } finally {
-      // Next keeps this page alive when you navigate away, so always release the button
       setBusyId(null);
     }
   }
 
   function doctorName(id: number): string {
-    return doctors.find((d) => d.doctorId === id)?.fullName ?? `Doctor #${id}`;
+    return (
+      doctors.find((d) => d.doctorId === id)?.fullName ??
+      `Doctor #${id}`
+    );
   }
 
   return (
     <AppShell session={session}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Appointments</h1>
+        <h1 className="text-2xl font-semibold">
+          Appointments
+        </h1>
+
         {canWrite && (
-          <Link href="/appointments/new" className={buttonVariants()}>
+          <Link
+            href="/appointments/new"
+            className={buttonVariants()}
+          >
             Book appointment
           </Link>
         )}
       </div>
 
+      {/* Filters */}
       <div className="flex flex-wrap items-center gap-2">
         <Input
           type="date"
@@ -185,36 +354,73 @@ function AppointmentsView({ session }: { session: Session }) {
           value={date}
           onChange={(e) => showDate(e.target.value)}
         />
+
         <Button
-          variant={isToday ? "default" : "outline"}
-          aria-pressed={isToday}
+          variant={
+            isToday && !needsOnly
+              ? "default"
+              : "outline"
+          }
+          aria-pressed={isToday && !needsOnly}
           onClick={() => showDate(todayIso())}
         >
           Today
         </Button>
+
         <Button
-          variant={date === "" ? "default" : "outline"}
-          aria-pressed={date === ""}
+          variant={
+            date === "" && !needsOnly
+              ? "default"
+              : "outline"
+          }
+          aria-pressed={date === "" && !needsOnly}
           onClick={() => showDate("")}
         >
           All dates
         </Button>
+
+        {canReschedule && (
+          <Button
+            variant={
+              needsOnly ? "default" : "outline"
+            }
+            aria-pressed={needsOnly}
+            onClick={showNeedsReschedule}
+          >
+            Needs reschedule
+          </Button>
+        )}
       </div>
 
+      {/* Appointment count */}
       {data && (
-        <p className="text-sm text-muted-foreground" aria-live="polite">
-          {data.totalElements === 0
-            ? date === ""
-              ? "No appointments"
-              : `No appointments ${dayLabel}`
-            : `${data.totalElements} ${data.totalElements === 1 ? "appointment" : "appointments"}${
-                date === "" ? "" : ` ${dayLabel}`
-              }`}
+        <p
+          className="text-sm text-muted-foreground"
+          aria-live="polite"
+        >
+          {needsOnly
+            ? data.totalElements === 0
+              ? "No appointments need rescheduling"
+              : `${data.totalElements} ${
+                  data.totalElements === 1
+                    ? "appointment needs"
+                    : "appointments need"
+                } a new time`
+            : data.totalElements === 0
+              ? date === ""
+                ? "No appointments"
+                : `No appointments ${dayLabel}`
+              : `${data.totalElements} ${
+                  data.totalElements === 1
+                    ? "appointment"
+                    : "appointments"
+                }${date === "" ? "" : ` ${dayLabel}`}`}
         </p>
       )}
 
       <ErrorAlert error={error} />
 
+      {/* Appointments table */}
       <Card className="overflow-x-auto bg-background">
         <Table>
           <TableHeader>
@@ -224,108 +430,222 @@ function AppointmentsView({ session }: { session: Session }) {
               <TableHead>Patient</TableHead>
               <TableHead>Doctor</TableHead>
               <TableHead>Status</TableHead>
-              {showActions && <TableHead>Actions</TableHead>}
+              {showActions && (
+                <TableHead>Actions</TableHead>
+              )}
             </TableRow>
           </TableHeader>
+
           <TableBody>
             {data?.content.map((appointment) => {
-              const patient = patients[appointment.patientId];
-              const badge = STATUS_BADGE[appointment.status];
-              const actions = ACTIONS[appointment.status];
+              const patient =
+                patients[appointment.patientId];
+
+              const badge =
+                STATUS_BADGE[appointment.status];
+
+              const actions =
+                ACTIONS[appointment.status];
+
               return (
-                <TableRow key={appointment.appointmentId}>
-                  <TableCell>{appointment.appointmentDate}</TableCell>
-                  <TableCell className="font-mono">{hhmm(appointment.appointmentTime)}</TableCell>
+                <TableRow
+                  key={appointment.appointmentId}
+                >
+                  <TableCell>
+                    {appointment.appointmentDate}
+                  </TableCell>
+
+                  <TableCell className="font-mono">
+                    {hhmm(appointment.appointmentTime)}
+                  </TableCell>
+
                   <TableCell>
                     <div className="font-medium">
-                      {patient ? patient.fullName : `Patient #${appointment.patientId}`}
+                      {patient
+                        ? patient.fullName
+                        : `Patient #${appointment.patientId}`}
                     </div>
+
                     {patient && (
-                      <div className="font-mono text-xs text-muted-foreground">{patient.mrn}</div>
+                      <div className="font-mono text-xs text-muted-foreground">
+                        {patient.mrn}
+                      </div>
                     )}
                   </TableCell>
-                  <TableCell>{doctorName(appointment.doctorId)}</TableCell>
+
                   <TableCell>
-                    <Badge variant={badge.variant}>{badge.label}</Badge>
+                    {doctorName(appointment.doctorId)}
                   </TableCell>
+
+                  <TableCell>
+                    {appointment.status ===
+                    "RESCHEDULE_REQUIRED" ? (
+                      <StatusBadge
+                        status={appointment.status}
+                      />
+                    ) : (
+                      <Badge variant={badge.variant}>
+                        {badge.label}
+                      </Badge>
+                    )}
+
+                    {appointment.rescheduledToAppointmentId !==
+                      null && (
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        Moved to appointment #
+                        {appointment.rescheduledToAppointmentId}
+
+                        {appointment.rescheduledAt &&
+                          ` on ${new Date(
+                            appointment.rescheduledAt
+                          ).toLocaleDateString("en-KE", {
+                            dateStyle: "medium",
+                          })}`}
+                      </div>
+                    )}
+                  </TableCell>
+
                   {showActions && (
                     <TableCell>
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
+                        {/* Status actions */}
                         {canWrite &&
                           actions.map((action) => (
                             <Button
                               key={action.target}
                               size="sm"
                               variant={action.variant}
-                              disabled={busyId === appointment.appointmentId}
-                              onClick={() => changeStatus(appointment, action)}
+                              disabled={
+                                busyId ===
+                                appointment.appointmentId
+                              }
+                              onClick={() =>
+                                changeStatus(
+                                  appointment,
+                                  action
+                                )
+                              }
                             >
                               {action.label}
                             </Button>
                           ))}
-                        {appointment.status === "CHECKED_IN" && canRecordNotes && (
-                          <Link
-                            href={`/appointments/${appointment.appointmentId}/visit-note`}
-                            className={buttonVariants({ size: "sm" })}
-                          >
-                            Record note
-                          </Link>
-                        )}
-                        {appointment.status === "COMPLETED" && canReadNotes && (
-                          <Link
-                            href={`/appointments/${appointment.appointmentId}/visit-note`}
-                            className={buttonVariants({ size: "sm", variant: "outline" })}
-                          >
-                            View note
-                          </Link>
-                        )}
-                        {appointment.status === "COMPLETED" && canInvoice && (
-  appointment.invoiceId !== null ? (
-    <Link
-      href={`/invoices/${appointment.invoiceId}`}
-      className={buttonVariants({ size: "sm", variant: "outline" })}
-    >
-      View invoice
-      {appointment.invoiceStatus === "PAID"
-        ? " · Paid"
-        : appointment.invoiceStatus === "PARTIALLY_PAID"
-          ? " · Partially paid"
-          : appointment.invoiceStatus === "CANCELLED"
-            ? " · Cancelled"
-            : " · Unpaid"}
-    </Link>
-  ) : (
-    <Button
-      size="sm"
-      variant="outline"
-      disabled={busyId === appointment.appointmentId}
-      onClick={() => createInvoice(appointment)}
-    >
-      Create invoice
-    </Button>
-  )
-)}                     </div>
+
+                        {/* Reschedule */}
+                        {appointment.status ===
+                          "RESCHEDULE_REQUIRED" &&
+                          canReschedule && (
+                            <Link
+                              href={`/appointments/new?reschedule=${appointment.appointmentId}`}
+                              className={buttonVariants({
+                                size: "sm",
+                              })}
+                            >
+                              Reschedule
+                            </Link>
+                          )}
+
+                        {/* Record visit note */}
+                        {appointment.status ===
+                          "CHECKED_IN" &&
+                          canRecordNotes && (
+                            <Link
+                              href={`/appointments/${appointment.appointmentId}/visit-note`}
+                              className={buttonVariants({
+                                size: "sm",
+                              })}
+                            >
+                              Record note
+                            </Link>
+                          )}
+
+                        {/* View visit note */}
+                        {appointment.status ===
+                          "COMPLETED" &&
+                          canReadNotes && (
+                            <Link
+                              href={`/appointments/${appointment.appointmentId}/visit-note`}
+                              className={buttonVariants({
+                                size: "sm",
+                                variant: "outline",
+                              })}
+                            >
+                              View note
+                            </Link>
+                          )}
+
+                        {/* Invoice actions */}
+                        {appointment.status ===
+                          "COMPLETED" &&
+                          canInvoice &&
+                          (appointment.invoiceId !== null ? (
+                            <Link
+                              href={`/invoices/${appointment.invoiceId}`}
+                              className={buttonVariants({
+                                size: "sm",
+                                variant: "outline",
+                              })}
+                            >
+                              View invoice
+                              {appointment.invoiceStatus ===
+                              "PAID"
+                                ? " · Paid"
+                                : appointment.invoiceStatus ===
+                                    "PARTIALLY_PAID"
+                                  ? " · Partially paid"
+                                  : appointment.invoiceStatus ===
+                                      "CANCELLED"
+                                    ? " · Cancelled"
+                                    : " · Unpaid"}
+                            </Link>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={
+                                busyId ===
+                                appointment.appointmentId
+                              }
+                              onClick={() =>
+                                createInvoice(appointment)
+                              }
+                            >
+                              Create invoice
+                            </Button>
+                          ))}
+                      </div>
                     </TableCell>
                   )}
                 </TableRow>
               );
             })}
+
+            {/* Empty state */}
             {data && data.content.length === 0 && (
               <TableRow>
-                <TableCell colSpan={showActions ? 6 : 5} className="text-muted-foreground">
-                  {date === ""
-                    ? "No appointments found"
-                    : isToday
-                      ? canWrite
-                        ? "No appointments today. Use Book appointment to add one."
-                        : "No appointments today"
-                      : `No appointments ${dayLabel}`}
+                <TableCell
+                  colSpan={showActions ? 6 : 5}
+                  className="text-muted-foreground"
+                >
+                  {needsOnly
+                    ? "No appointments need rescheduling"
+                    : date === ""
+                      ? "No appointments found"
+                      : isToday
+                        ? canWrite
+                          ? "No appointments today. Use Book appointment to add one."
+                          : "No appointments today"
+                        : `No appointments ${dayLabel}`}
                 </TableCell>
               </TableRow>
             )}
+
+            {/* Loading state */}
             {!data && !error && (
               <TableRow>
-                <TableCell colSpan={showActions ? 6 : 5} className="text-muted-foreground">
+                <TableCell
+                  colSpan={showActions ? 6 : 5}
+                  className="text-muted-foreground"
+                >
                   Loading...
                 </TableCell>
               </TableRow>
@@ -334,6 +654,7 @@ function AppointmentsView({ session }: { session: Session }) {
         </Table>
       </Card>
 
+      {/* Pagination */}
       {data && data.totalPages > 1 && (
         <div className="flex items-center justify-end gap-3 text-sm text-muted-foreground">
           <Button
@@ -344,9 +665,11 @@ function AppointmentsView({ session }: { session: Session }) {
           >
             Previous
           </Button>
+
           <span>
             Page {data.page + 1} of {data.totalPages}
           </span>
+
           <Button
             variant="outline"
             size="sm"

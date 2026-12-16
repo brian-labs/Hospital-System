@@ -18,6 +18,9 @@ import {
 import { useDoctors } from "@/lib/lookups";
 import type { Session } from "@/lib/session";
 import { useSession } from "@/lib/useSession";
+import { DoctorAgenda } from "@/components/doctor-agenda";
+import { UnavailabilityPanel } from "@/components/unavailability-panel";
+
 
 export default function SchedulesPage() {
   // useSearchParams needs a Suspense boundary
@@ -37,6 +40,7 @@ function SchedulesRoute() {
 function SchedulesView({ session }: { session: Session }) {
   const fromUrl = useSearchParams().get("doctorId") ?? "";
   const [chosen, setChosen] = useState<string | null>(null);
+ const [agendaKey, setAgendaKey] = useState(0);
   const { doctors, error, loaded } = useDoctors(true);
 
   const canWrite = session.permissions.includes("SCHEDULE_WRITE");
@@ -84,15 +88,32 @@ function SchedulesView({ session }: { session: Session }) {
               </SelectContent>
             </Select>
           </div>
-          {doctor && (
-            <Link
-              href={`/doctors/${doctor.doctorId}`}
-              className={buttonVariants({ variant: "outline" })}
-            >
-              View doctor
-            </Link>
-          )}
-        </div>
+                 {doctor && canSeeBookings && (
+        <DoctorAgenda
+          key={`agenda-${doctor.doctorId}`}
+          doctorId={doctor.doctorId}
+          showPatientNames={canSeePatients}
+          reloadKey={agendaKey}
+        />
+      )}
+      {doctor && (
+        <ScheduleEditor
+          key={doctor.doctorId}
+          /* keep your existing props here */
+          showBookings={canSeeBookings}
+          showPatientNames={canSeePatients}
+          onChanged={() => setAgendaKey((key) => key + 1)}
+        />
+      )}
+      {doctor && (
+        <UnavailabilityPanel
+          key={`off-${doctor.doctorId}`}
+          doctorId={doctor.doctorId}
+          canWrite={canWrite}
+          showBookings={canSeeBookings}
+          onChanged={() => setAgendaKey((key) => key + 1)}
+        />
+      )}       </div>
       )}
            {doctor && (
         <ScheduleEditor

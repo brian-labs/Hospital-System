@@ -273,6 +273,8 @@ function whyNoNote(status: AppointmentState, canRead: boolean, canWrite: boolean
   switch (status) {
     case "BOOKED":
       return "The patient has not been checked in yet. Check them in from the appointments list, then record the note.";
+    case "RESCHEDULE_REQUIRED":
+     return "This appointment needs a new time, so there is no visit note yet.";
     case "CANCELLED":
       return "This appointment was cancelled, so there is no visit note.";
     case "NO_SHOW":
