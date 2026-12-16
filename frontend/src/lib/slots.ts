@@ -1,4 +1,4 @@
-import type { Schedule, ScheduleDay } from "./types";
+import type { DoctorUnavailability, Schedule, ScheduleDay } from "./types";
 
 const DAYS: ScheduleDay[] = [
   "SUNDAY",
@@ -41,7 +41,12 @@ function fromMinutes(total: number): string {
  * schedule block for that weekday, not already taken, and not in the past.
  * This mirrors the backend rules, which stay the authority.
  */
-export function freeSlots(schedules: Schedule[], date: string, takenTimes: string[]): string[] {
+export function freeSlots(
+  schedules: Schedule[],
+  date: string,
+  takenTimes: string[],
+  unavailability: DoctorUnavailability[] = [],
+): string[] {
   const today = todayIso();
   if (date < today) return [];
 
@@ -50,13 +55,22 @@ export function freeSlots(schedules: Schedule[], date: string, takenTimes: strin
   const day = DAYS[new Date(`${date}T12:00:00`).getDay()];
   const taken = new Set(takenTimes.map(hhmm));
   const slots = new Set<string>();
+const off = unavailability.filter((item) => item.unavailableDate === date);
 
   for (const block of schedules) {
     if (block.scheduleDay !== day || block.status !== "AVAILABLE") continue;
     for (let t = toMinutes(block.startTime); t < toMinutes(block.endTime); t += SLOT_MINUTES) {
       const slot = fromMinutes(t);
-      if (t > nowMinutes && !taken.has(slot)) slots.add(slot);
+      const blocked = off.some((item) => blocksTime(item, slot));
+      if (t > nowMinutes && !taken.has(slot) && !blocked) slots.add(slot);
     }
   }
   return [...slots].sort();
+}
+
+/** True when the time off covers the time (a missing window means the whole day). */
+export function blocksTime(item: DoctorUnavailability, time: string): boolean {
+  if (item.startTime === null || item.endTime === null) return true;
+  const t = hhmm(time);
+  return t >= hhmm(item.startTime) && t < hhmm(item.endTime);
 }

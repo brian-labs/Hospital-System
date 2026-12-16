@@ -101,7 +101,7 @@ export type UpdateDoctorRequest = {
   speciality: string;
   consultationFee: number;
 };
-export type AppointmentState = "BOOKED" | "CHECKED_IN" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
+export type AppointmentState = "BOOKED" | "CHECKED_IN" | "COMPLETED" | "CANCELLED" | "NO_SHOW"  | "RESCHEDULE_REQUIRED";
 
 export type Appointment = {
   appointmentId: number;
@@ -112,6 +112,9 @@ export type Appointment = {
   status: AppointmentState;
   invoiceId: number | null;
   invoiceStatus: InvoiceState | null;
+ rescheduledToAppointmentId: number | null;
+  rescheduledByStaffId: number | null;
+scheduledAt: string | null;
 };
 
 export type BookAppointmentRequest = {
@@ -307,4 +310,35 @@ export type Permission = {
 
 export type DepartmentRequest = {
   departmentName: string;
+};
+
+
+/** A date (all day, or a time window) the doctor cannot see patients. */
+export type DoctorUnavailability = {
+  id: number;
+  doctorId: number;
+  unavailableDate: string;
+  /** both null = the whole day */
+  startTime: string | null;
+  endTime: string | null;
+  reason: string | null;
+};
+
+export type CreateUnavailabilityRequest = {
+  unavailableDate: string;
+  startTime: string | null;
+  endTime: string | null;
+  reason: string | null;
+};
+
+export type RescheduleRequest = {
+  doctorId: number;
+  appointmentDate: string;
+  appointmentTime: string;
+};
+
+export type RescheduleResult = {
+  originalAppointmentId: number;
+  replacementAppointmentId: number;
+  replacementAppointment: Appointment;
 };

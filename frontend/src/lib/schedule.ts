@@ -45,8 +45,33 @@ export function dayOfDate(isoDate: string): ScheduleDay {
 export function isUpcoming(appointment: Appointment, today: string): boolean {
   return (
     appointment.appointmentDate >= today &&
-    (appointment.status === "BOOKED" || appointment.status === "CHECKED_IN")
+    (appointment.status === "BOOKED" ||
+     appointment.status === "CHECKED_IN" ||
+     appointment.status === "RESCHEDULE_REQUIRED")
   );
+}
+
+function pad(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
+export function addDays(isoDate: string, days: number): string {
+  const d = new Date(`${isoDate}T12:00:00`);
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export function mondayOf(isoDate: string): string {
+ const jsDay = new Date(`${isoDate}T12:00:00`).getDay(); // 0 = Sunday
+  return addDays(isoDate, -((jsDay + 6) % 7));
+}
+
+export function shortDate(isoDate: string): string {
+  return new Date(`${isoDate}T12:00:00`).toLocaleDateString("en-KE", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
 }
 
 /** The appointments that fall inside one weekly block, earliest first. */

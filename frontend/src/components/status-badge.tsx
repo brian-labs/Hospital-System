@@ -7,6 +7,7 @@ const styles: Record<string, string> = {
   COMPLETED: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
   CANCELLED: "bg-slate-100 text-slate-600 ring-slate-500/20",
   NO_SHOW: "bg-rose-50 text-rose-700 ring-rose-600/20",
+RESCHEDULE_REQUIRED: "bg-orange-50 text-orange-800 ring-orange-600/30",
   // invoices
   UNPAID: "bg-rose-50 text-rose-700 ring-rose-600/20",
   PARTIALLY_PAID: "bg-amber-50 text-amber-800 ring-amber-600/25",
@@ -25,6 +26,7 @@ const styles: Record<string, string> = {
 const labels: Record<string, string> = {
   CHECKED_IN: "Checked in",
   NO_SHOW: "No-show",
+  RESCHEDULE_REQUIRED: "Needs reschedule",
   PARTIALLY_PAID: "Partly paid",
 };
 
