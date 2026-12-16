@@ -10,6 +10,9 @@ import static org.mockito.Mockito.when;
 import com.hospital_system.common.exception.BusinessRuleException;
 import com.hospital_system.common.exception.ConflictException;
 import com.hospital_system.common.exception.NotFoundException;
+import com.hospital_system.finance.entity.Invoice;
+import com.hospital_system.finance.entity.InvoiceState;
+import com.hospital_system.finance.entity.InvoiceStatus;
 import com.hospital_system.finance.repository.InvoiceRepository;
 import com.hospital_system.hr.entity.Staff;
 import com.hospital_system.hr.repository.StaffRepository;
@@ -25,6 +28,7 @@ import com.hospital_system.outpatient.repository.AppointmentRepository;
 import com.hospital_system.outpatient.repository.AppointmentStatusRepository;
 import com.hospital_system.outpatient.repository.DoctorUnavailabilityRepository;
 import com.hospital_system.patient.service.PatientService;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
@@ -374,15 +378,26 @@ class AppointmentServiceTest {
   // ---------- rescheduling queue ----------
 
   @Test
-  void listRequiringReschedule_returnsOnlyTheRequestedQueuePage() {
+  void listRequiringReschedule_returnsInvoiceDetailsForQueuedAppointments() {
     Appointment requiringReschedule =
         appointment(AppointmentState.RESCHEDULE_REQUIRED, NEXT_MONDAY, "09:00");
 
     Page<Appointment> queue = new PageImpl<>(List.of(requiringReschedule), PAGE, 1);
 
+    Invoice invoice =
+        new Invoice(
+            1,
+            10,
+            Instant.now(),
+            BigDecimal.ZERO.setScale(2),
+            new InvoiceStatus(InvoiceState.UNPAID.name()),
+            List.of());
+
     when(appointmentRepository.findByStatus_StatusName(
             AppointmentState.RESCHEDULE_REQUIRED.name(), PAGE))
         .thenReturn(queue);
+
+    when(invoiceRepository.findByAppointmentIdIn(List.of(10))).thenReturn(List.of(invoice));
 
     Page<AppointmentResponse> result = service.listRequiringReschedule(PAGE);
 
@@ -395,10 +410,12 @@ class AppointmentServiceTest {
     assertThat(response.patientId()).isEqualTo(1);
     assertThat(response.doctorId()).isEqualTo(2);
     assertThat(response.status()).isEqualTo(AppointmentState.RESCHEDULE_REQUIRED);
-    assertThat(response.invoiceId()).isNull();
+    assertThat(response.invoiceStatus()).isEqualTo(InvoiceState.UNPAID);
 
     verify(appointmentRepository)
         .findByStatus_StatusName(AppointmentState.RESCHEDULE_REQUIRED.name(), PAGE);
+
+    verify(invoiceRepository).findByAppointmentIdIn(List.of(10));
   }
 
   @Test
