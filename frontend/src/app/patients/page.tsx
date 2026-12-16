@@ -60,9 +60,11 @@ function PatientsList() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+   /* eslint-disable react-hooks/set-state-in-effect */
     setSearch(urlQuery);
     setQuery(urlQuery);
     setPage(0);
+  /* eslint-enable react-hooks/set-state-in-effect */
   }, [urlQuery]);
 
   useEffect(() => {
@@ -360,7 +362,7 @@ function PatientsList() {
                   </TableRow>
                 )}
 
-                {error && !data && (
+                {Boolean(error) && !data && (
                   <TableRow>
                     <TableCell
                       colSpan={7}

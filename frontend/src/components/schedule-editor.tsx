@@ -61,6 +61,11 @@ export function ScheduleEditor({
   const [reloadKey, setReloadKey] = useState(0);
   const [busyId, setBusyId] = useState<number | null>(null);
 
+  function changed() {
+    setReloadKey((key) => key + 1);
+    onChanged?.();
+  }
+
   const [days, setDays] = useState<ScheduleDay[]>([]);
   const [start, setStart] = useState("09:00");
   const [end, setEnd] = useState("17:00");
@@ -157,7 +162,7 @@ export function ScheduleEditor({
       }
     }
     setAdding(false);
-    setReloadKey((key) => key + 1);
+    changed();
 
     if (added > 0) toast.success(added === 1 ? "Working hours added" : `${added} blocks added`);
     if (failed.length > 0) setAddError(failed.join(" | "));
@@ -177,7 +182,7 @@ export function ScheduleEditor({
         body: JSON.stringify({ status }),
       });
       toast.success(`Marked ${statusLabel(status).toLowerCase()}`);
-      setReloadKey((key) => key + 1);
+      changed();
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -195,7 +200,7 @@ export function ScheduleEditor({
     try {
       await api<void>(`/api/schedules/${block.scheduleId}`, { method: "DELETE" });
       toast.success("Block removed");
-      setReloadKey((key) => key + 1);
+      changed();
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
