@@ -2,9 +2,11 @@ package com.hospital_system.outpatient.controller;
 
 import com.hospital_system.common.api.ApiResponse;
 import com.hospital_system.common.api.PageResponse;
+import com.hospital_system.outpatient.dto.AppointmentRescheduleResponse;
 import com.hospital_system.outpatient.dto.AppointmentResponse;
 import com.hospital_system.outpatient.dto.BookAppointmentRequest;
 import com.hospital_system.outpatient.dto.ChangeAppointmentStatusRequest;
+import com.hospital_system.outpatient.dto.RescheduleAppointmentRequest;
 import com.hospital_system.outpatient.service.AppointmentService;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
@@ -68,5 +70,13 @@ public class AppointmentController {
   public ApiResponse<AppointmentResponse> changeStatus(
       @PathVariable Integer id, @Valid @RequestBody ChangeAppointmentStatusRequest request) {
     return ApiResponse.ok(appointmentService.changeStatus(id, request.status()));
+  }
+
+  @PreAuthorize("hasAuthority('APPOINTMENT_RESCHEDULE')")
+  @PostMapping("/{id}/reschedule")
+  public ApiResponse<AppointmentRescheduleResponse> reschedule(
+      @PathVariable Integer id, @Valid @RequestBody RescheduleAppointmentRequest request) {
+
+    return ApiResponse.ok(appointmentService.reschedule(id, request));
   }
 }
