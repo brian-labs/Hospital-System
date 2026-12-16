@@ -8,6 +8,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
@@ -41,6 +42,12 @@ public class Appointment extends BaseEntity {
   // References the new appointment created during rescheduling.
   @Column(name = "RescheduledToAppointmentId", unique = true)
   private Integer rescheduledToAppointmentId;
+
+  @Column(name = "RescheduledByStaffId")
+  private Integer rescheduledByStaffId;
+
+  @Column(name = "RescheduledAt")
+  private Instant rescheduledAt;
 
   protected Appointment() {}
 
@@ -93,6 +100,14 @@ public class Appointment extends BaseEntity {
     return rescheduledToAppointmentId;
   }
 
+  public Integer getRescheduledByStaffId() {
+    return rescheduledByStaffId;
+  }
+
+  public Instant getRescheduledAt() {
+    return rescheduledAt;
+  }
+
   public void changeStatus(AppointmentStatus status) {
     if (status == null) {
       throw new IllegalArgumentException("Appointment status cannot be null");
@@ -102,14 +117,16 @@ public class Appointment extends BaseEntity {
     this.active = AppointmentState.valueOf(status.getStatusName()).isActive();
   }
 
-  public void linkReplacement(Integer replacementAppointmentId) {
+  public void linkReplacement(
+      Integer replacementAppointmentId, Integer staffId, Instant rescheduledAt) {
 
     if (getState() != AppointmentState.RESCHEDULE_REQUIRED) {
       throw new IllegalStateException("Only appointments requiring rescheduling can be replaced");
     }
 
-    if (replacementAppointmentId == null) {
-      throw new IllegalArgumentException("Replacement appointment ID cannot be null");
+    if (replacementAppointmentId == null || staffId == null || rescheduledAt == null) {
+      throw new IllegalArgumentException(
+          "Replacement ID, staff ID and rescheduling time are required");
     }
 
     if (rescheduledToAppointmentId != null) {
@@ -117,5 +134,7 @@ public class Appointment extends BaseEntity {
     }
 
     this.rescheduledToAppointmentId = replacementAppointmentId;
+    this.rescheduledByStaffId = staffId;
+    this.rescheduledAt = rescheduledAt;
   }
 }

@@ -57,6 +57,7 @@ class AppointmentServiceTest {
 
   private static final LocalDate TODAY = LocalDate.of(2026, 12, 9);
   private static final LocalDate NEXT_MONDAY = LocalDate.of(2026, 12, 14);
+  private static final Integer STAFF_ID = 1;
 
   private static RescheduleAppointmentRequest rescheduleRequest(
       Integer doctorId, LocalDate date, String time) {
@@ -225,7 +226,7 @@ class AppointmentServiceTest {
   // ---------- staff-assisted rescheduling ----------
 
   @Test
-  void reschedule_validRequest_createsReplacementAndCancelsOriginal() {
+  void reschedule_validRequest_createsReplacementAndRecordsAudit() {
     Appointment original = appointment(AppointmentState.RESCHEDULE_REQUIRED, NEXT_MONDAY, "09:00");
 
     when(appointmentRepository.findByIdForUpdate(10)).thenReturn(Optional.of(original));
@@ -244,7 +245,7 @@ class AppointmentServiceTest {
           return replacement;
         });
 
-    var response = service.reschedule(10, rescheduleRequest(3, NEXT_MONDAY, "10:00"));
+    var response = service.reschedule(10, STAFF_ID, rescheduleRequest(3, NEXT_MONDAY, "10:00"));
 
     assertThat(response.originalAppointmentId()).isEqualTo(10);
     assertThat(response.replacementAppointmentId()).isEqualTo(11);
@@ -255,6 +256,8 @@ class AppointmentServiceTest {
     assertThat(original.getState()).isEqualTo(AppointmentState.CANCELLED);
     assertThat(original.isActive()).isFalse();
     assertThat(original.getRescheduledToAppointmentId()).isEqualTo(11);
+    assertThat(original.getRescheduledByStaffId()).isEqualTo(STAFF_ID);
+    assertThat(original.getRescheduledAt()).isEqualTo(clock.instant());
 
     verify(appointmentRepository).findByIdForUpdate(10);
     verify(appointmentRepository).save(any(Appointment.class));
@@ -266,7 +269,8 @@ class AppointmentServiceTest {
 
     when(appointmentRepository.findByIdForUpdate(10)).thenReturn(Optional.of(original));
 
-    assertThatThrownBy(() -> service.reschedule(10, rescheduleRequest(3, NEXT_MONDAY, "10:00")))
+    assertThatThrownBy(
+            () -> service.reschedule(10, STAFF_ID, rescheduleRequest(3, NEXT_MONDAY, "10:00")))
         .isInstanceOf(BusinessRuleException.class);
 
     verify(appointmentRepository, never()).save(any(Appointment.class));
@@ -275,11 +279,12 @@ class AppointmentServiceTest {
   @Test
   void reschedule_alreadyLinkedAppointment_isRejected() {
     Appointment original = appointment(AppointmentState.RESCHEDULE_REQUIRED, NEXT_MONDAY, "09:00");
-    original.linkReplacement(12);
+    original.linkReplacement(12, STAFF_ID, Instant.parse("2026-12-16T08:00:00Z"));
 
     when(appointmentRepository.findByIdForUpdate(10)).thenReturn(Optional.of(original));
 
-    assertThatThrownBy(() -> service.reschedule(10, rescheduleRequest(3, NEXT_MONDAY, "10:00")))
+    assertThatThrownBy(
+            () -> service.reschedule(10, STAFF_ID, rescheduleRequest(3, NEXT_MONDAY, "10:00")))
         .isInstanceOf(BusinessRuleException.class);
 
     verify(appointmentRepository, never()).save(any(Appointment.class));
@@ -292,12 +297,15 @@ class AppointmentServiceTest {
     when(appointmentRepository.findByIdForUpdate(10)).thenReturn(Optional.of(original));
     when(scheduleService.isAvailable(3, DayOfWeek.MONDAY, LocalTime.of(10, 0))).thenReturn(false);
 
-    assertThatThrownBy(() -> service.reschedule(10, rescheduleRequest(3, NEXT_MONDAY, "10:00")))
+    assertThatThrownBy(
+            () -> service.reschedule(10, STAFF_ID, rescheduleRequest(3, NEXT_MONDAY, "10:00")))
         .isInstanceOf(BusinessRuleException.class);
 
     assertThat(original.getState()).isEqualTo(AppointmentState.RESCHEDULE_REQUIRED);
     assertThat(original.isActive()).isTrue();
     assertThat(original.getRescheduledToAppointmentId()).isNull();
+    assertThat(original.getRescheduledByStaffId()).isNull();
+    assertThat(original.getRescheduledAt()).isNull();
 
     verify(appointmentRepository, never()).save(any(Appointment.class));
   }

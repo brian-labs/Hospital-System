@@ -87,7 +87,7 @@ public class AppointmentService {
 
   @Transactional
   public AppointmentRescheduleResponse reschedule(
-      Integer appointmentId, RescheduleAppointmentRequest request) {
+      Integer appointmentId, Integer staffId, RescheduleAppointmentRequest request) {
 
     Appointment original =
         appointmentRepository
@@ -114,8 +114,7 @@ public class AppointmentService {
         appointmentRepository.save(
             new Appointment(patientId, doctorId, statusOf(AppointmentState.BOOKED), date, time));
 
-    // Preserve the original appointment and its financial history.
-    original.linkReplacement(replacement.getId());
+    original.linkReplacement(replacement.getId(), staffId, clock.instant());
     original.changeStatus(statusOf(AppointmentState.CANCELLED));
 
     return new AppointmentRescheduleResponse(
