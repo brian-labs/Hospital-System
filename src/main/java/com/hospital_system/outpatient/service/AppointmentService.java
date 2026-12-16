@@ -259,7 +259,8 @@ public class AppointmentService {
   public Page<AppointmentResponse> listRequiringReschedule(Pageable pageable) {
     return appointmentRepository
         .findByStatus_StatusName(AppointmentState.RESCHEDULE_REQUIRED.name(), pageable)
-        .map(appointment -> AppointmentResponse.from(appointment, null));
+        .map(
+            appointment -> AppointmentResponse.from(appointment, findInvoice(appointment.getId())));
   }
 
   @Transactional(readOnly = true)
