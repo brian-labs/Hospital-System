@@ -54,6 +54,7 @@ class AppointmentServiceTest {
 
   // "now" is Wednesday 9 December 2026, 08:00
   private final Clock clock = Clock.fixed(Instant.parse("2026-12-09T08:00:00Z"), ZoneOffset.UTC);
+
   private static final LocalDate TODAY = LocalDate.of(2026, 12, 9);
   private static final LocalDate NEXT_MONDAY = LocalDate.of(2026, 12, 14);
 
@@ -210,6 +211,7 @@ class AppointmentServiceTest {
   @Test
   void cancel_freesTheSlot() {
     Appointment booked = appointment(AppointmentState.BOOKED, NEXT_MONDAY, "09:00");
+
     when(appointmentRepository.findById(10)).thenReturn(Optional.of(booked));
     when(statusRepository.findByStatusName("CANCELLED"))
         .thenReturn(Optional.of(status(AppointmentState.CANCELLED)));
@@ -308,6 +310,7 @@ class AppointmentServiceTest {
   void list_withOnlyADate_filtersByThatDate() {
     Page<Appointment> day =
         new PageImpl<>(List.of(appointment(AppointmentState.BOOKED, TODAY, "09:00")));
+
     when(appointmentRepository.findByAppointmentDate(TODAY, PAGE)).thenReturn(day);
 
     Page<AppointmentResponse> result = service.list(null, null, TODAY, PAGE);
@@ -352,5 +355,49 @@ class AppointmentServiceTest {
     service.list(2, 1, TODAY, PAGE);
 
     verify(appointmentRepository).findByDoctorIdAndPatientIdAndAppointmentDate(2, 1, TODAY, PAGE);
+  }
+
+  // ---------- rescheduling queue ----------
+
+  @Test
+  void listRequiringReschedule_returnsOnlyTheRequestedQueuePage() {
+    Appointment requiringReschedule =
+        appointment(AppointmentState.RESCHEDULE_REQUIRED, NEXT_MONDAY, "09:00");
+
+    Page<Appointment> queue = new PageImpl<>(List.of(requiringReschedule), PAGE, 1);
+
+    when(appointmentRepository.findByStatus_StatusName(
+            AppointmentState.RESCHEDULE_REQUIRED.name(), PAGE))
+        .thenReturn(queue);
+
+    when(invoiceRepository.findByAppointmentIdIn(List.of(10))).thenReturn(List.of());
+
+    Page<AppointmentResponse> result = service.listRequiringReschedule(PAGE);
+
+    assertThat(result.getTotalElements()).isEqualTo(1);
+    assertThat(result.getContent()).hasSize(1);
+
+    AppointmentResponse response = result.getContent().get(0);
+
+    assertThat(response.appointmentId()).isEqualTo(10);
+    assertThat(response.patientId()).isEqualTo(1);
+    assertThat(response.doctorId()).isEqualTo(2);
+    assertThat(response.status()).isEqualTo(AppointmentState.RESCHEDULE_REQUIRED);
+    assertThat(response.invoiceId()).isNull();
+
+    verify(appointmentRepository)
+        .findByStatus_StatusName(AppointmentState.RESCHEDULE_REQUIRED.name(), PAGE);
+  }
+
+  @Test
+  void listRequiringReschedule_whenQueueIsEmpty_returnsEmptyPage() {
+    when(appointmentRepository.findByStatus_StatusName(
+            AppointmentState.RESCHEDULE_REQUIRED.name(), PAGE))
+        .thenReturn(Page.empty());
+
+    Page<AppointmentResponse> result = service.listRequiringReschedule(PAGE);
+
+    assertThat(result.getContent()).isEmpty();
+    assertThat(result.getTotalElements()).isZero();
   }
 }

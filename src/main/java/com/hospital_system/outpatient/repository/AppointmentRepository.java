@@ -55,6 +55,9 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Intege
   List<Appointment> findByDoctorIdAndAppointmentDateGreaterThanEqualAndActiveTrue(
       Integer doctorId, LocalDate date);
 
+  @EntityGraph(attributePaths = "status")
+  Page<Appointment> findByStatus_StatusName(String statusName, Pageable pageable);
+
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query(
       """

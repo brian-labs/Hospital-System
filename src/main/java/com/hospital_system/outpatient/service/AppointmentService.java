@@ -258,4 +258,13 @@ public class AppointmentService {
         .findByStatusName(state.name())
         .orElseThrow(() -> new NotFoundException("AppointmentStatus", state.name()));
   }
+
+  @Transactional(readOnly = true)
+  public Page<AppointmentResponse> listRequiringReschedule(Pageable pageable) {
+
+    return appointmentRepository
+        .findByStatus_StatusName(AppointmentState.RESCHEDULE_REQUIRED.name(), pageable)
+        .map(
+            appointment -> AppointmentResponse.from(appointment, findInvoice(appointment.getId())));
+  }
 }
