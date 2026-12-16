@@ -60,11 +60,11 @@ function PatientsList() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-   /* eslint-disable react-hooks/set-state-in-effect */
+    /* eslint-disable react-hooks/set-state-in-effect */
     setSearch(urlQuery);
     setQuery(urlQuery);
     setPage(0);
-  /* eslint-enable react-hooks/set-state-in-effect */
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, [urlQuery]);
 
   useEffect(() => {
@@ -266,9 +266,12 @@ function PatientsList() {
                             .toUpperCase()}
                         </div>
 
-                        <span className="font-medium">
+                        <Link
+                          href={`/patients/${patient.patientId}`}
+                          className="font-medium transition-colors hover:text-primary hover:underline"
+                        >
                           {patient.fullName}
-                        </span>
+                        </Link>
                       </div>
                     </TableCell>
 
