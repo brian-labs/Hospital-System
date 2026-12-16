@@ -14,6 +14,7 @@ import com.hospital_system.finance.repository.InvoiceRepository;
 import com.hospital_system.hr.service.DoctorService;
 import com.hospital_system.outpatient.dto.AppointmentResponse;
 import com.hospital_system.outpatient.dto.BookAppointmentRequest;
+import com.hospital_system.outpatient.dto.RescheduleAppointmentRequest;
 import com.hospital_system.outpatient.entity.Appointment;
 import com.hospital_system.outpatient.entity.AppointmentState;
 import com.hospital_system.outpatient.entity.AppointmentStatus;
@@ -55,6 +56,11 @@ class AppointmentServiceTest {
   private final Clock clock = Clock.fixed(Instant.parse("2026-12-09T08:00:00Z"), ZoneOffset.UTC);
   private static final LocalDate TODAY = LocalDate.of(2026, 12, 9);
   private static final LocalDate NEXT_MONDAY = LocalDate.of(2026, 12, 14);
+
+  private static RescheduleAppointmentRequest rescheduleRequest(
+      Integer doctorId, LocalDate date, String time) {
+    return new RescheduleAppointmentRequest(doctorId, date, LocalTime.parse(time));
+  }
 
   private AppointmentService service;
 
@@ -212,6 +218,86 @@ class AppointmentServiceTest {
 
     assertThat(booked.isActive()).isFalse();
     assertThat(booked.getState()).isEqualTo(AppointmentState.CANCELLED);
+  }
+
+  // ---------- staff-assisted rescheduling ----------
+
+  @Test
+  void reschedule_validRequest_createsReplacementAndCancelsOriginal() {
+    Appointment original = appointment(AppointmentState.RESCHEDULE_REQUIRED, NEXT_MONDAY, "09:00");
+
+    when(appointmentRepository.findByIdForUpdate(10)).thenReturn(Optional.of(original));
+    when(scheduleService.isAvailable(3, DayOfWeek.MONDAY, LocalTime.of(10, 0))).thenReturn(true);
+    when(unavailabilityRepository.findByDoctorIdAndUnavailableDate(3, NEXT_MONDAY))
+        .thenReturn(List.of());
+    when(statusRepository.findByStatusName("BOOKED"))
+        .thenReturn(Optional.of(status(AppointmentState.BOOKED)));
+    when(statusRepository.findByStatusName("CANCELLED"))
+        .thenReturn(Optional.of(status(AppointmentState.CANCELLED)));
+
+    when(appointmentRepository.save(any(Appointment.class)))
+        .thenAnswer(invocation -> {
+          Appointment replacement = invocation.getArgument(0);
+          ReflectionTestUtils.setField(replacement, "id", 11);
+          return replacement;
+        });
+
+    var response = service.reschedule(10, rescheduleRequest(3, NEXT_MONDAY, "10:00"));
+
+    assertThat(response.originalAppointmentId()).isEqualTo(10);
+    assertThat(response.replacementAppointmentId()).isEqualTo(11);
+    assertThat(response.replacementAppointment().patientId()).isEqualTo(1);
+    assertThat(response.replacementAppointment().doctorId()).isEqualTo(3);
+    assertThat(response.replacementAppointment().status()).isEqualTo(AppointmentState.BOOKED);
+
+    assertThat(original.getState()).isEqualTo(AppointmentState.CANCELLED);
+    assertThat(original.isActive()).isFalse();
+    assertThat(original.getRescheduledToAppointmentId()).isEqualTo(11);
+
+    verify(appointmentRepository).findByIdForUpdate(10);
+    verify(appointmentRepository).save(any(Appointment.class));
+  }
+
+  @Test
+  void reschedule_originalNotMarkedForRescheduling_isRejected() {
+    Appointment original = appointment(AppointmentState.BOOKED, NEXT_MONDAY, "09:00");
+
+    when(appointmentRepository.findByIdForUpdate(10)).thenReturn(Optional.of(original));
+
+    assertThatThrownBy(() -> service.reschedule(10, rescheduleRequest(3, NEXT_MONDAY, "10:00")))
+        .isInstanceOf(BusinessRuleException.class);
+
+    verify(appointmentRepository, never()).save(any(Appointment.class));
+  }
+
+  @Test
+  void reschedule_alreadyLinkedAppointment_isRejected() {
+    Appointment original = appointment(AppointmentState.RESCHEDULE_REQUIRED, NEXT_MONDAY, "09:00");
+    original.linkReplacement(12);
+
+    when(appointmentRepository.findByIdForUpdate(10)).thenReturn(Optional.of(original));
+
+    assertThatThrownBy(() -> service.reschedule(10, rescheduleRequest(3, NEXT_MONDAY, "10:00")))
+        .isInstanceOf(BusinessRuleException.class);
+
+    verify(appointmentRepository, never()).save(any(Appointment.class));
+  }
+
+  @Test
+  void reschedule_unavailableReplacementSlot_isRejectedAndOriginalRemainsUnchanged() {
+    Appointment original = appointment(AppointmentState.RESCHEDULE_REQUIRED, NEXT_MONDAY, "09:00");
+
+    when(appointmentRepository.findByIdForUpdate(10)).thenReturn(Optional.of(original));
+    when(scheduleService.isAvailable(3, DayOfWeek.MONDAY, LocalTime.of(10, 0))).thenReturn(false);
+
+    assertThatThrownBy(() -> service.reschedule(10, rescheduleRequest(3, NEXT_MONDAY, "10:00")))
+        .isInstanceOf(BusinessRuleException.class);
+
+    assertThat(original.getState()).isEqualTo(AppointmentState.RESCHEDULE_REQUIRED);
+    assertThat(original.isActive()).isTrue();
+    assertThat(original.getRescheduledToAppointmentId()).isNull();
+
+    verify(appointmentRepository, never()).save(any(Appointment.class));
   }
 
   // ---------- listing ----------
