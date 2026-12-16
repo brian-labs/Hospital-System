@@ -79,4 +79,16 @@ public class AppointmentController {
 
     return ApiResponse.ok(appointmentService.reschedule(id, request));
   }
+
+  @PreAuthorize("hasAuthority('APPOINTMENT_RESCHEDULE')")
+  @GetMapping("/reschedule-required")
+  public ApiResponse<PageResponse<AppointmentResponse>> listRequiringReschedule(
+      @PageableDefault(
+              size = 20,
+              sort = {"appointmentDate", "appointmentTime"},
+              direction = Sort.Direction.ASC)
+          Pageable pageable) {
+
+    return ApiResponse.ok(PageResponse.from(appointmentService.listRequiringReschedule(pageable)));
+  }
 }
