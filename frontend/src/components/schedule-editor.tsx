@@ -48,11 +48,13 @@ export function ScheduleEditor({
   canWrite,
   showBookings = false,
   showPatientNames = false,
+  onChanged,
 }: {
   doctorId: number;
   canWrite: boolean;
   showBookings?: boolean;
   showPatientNames?: boolean;
+  onChanged?: () => void;
 }) {
   const [schedules, setSchedules] = useState<Schedule[] | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);

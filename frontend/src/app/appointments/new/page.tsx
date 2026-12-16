@@ -140,10 +140,7 @@ function BookAppointmentForm() {
 
   // Load available slots for the selected doctor and date.
   useEffect(() => {
-    if (!ready || !doctorId || !date) {
-      setSlots(null);
-      return;
-    }
+    if (!ready || !doctorId || !date) return;
 
     let cancelled = false;
 
@@ -364,6 +361,9 @@ function BookAppointmentForm() {
   const invalidOriginal =
     Boolean(rescheduleId) && !original && Boolean(originalError);
 
+  // Free slots only mean something while a doctor and a date are chosen.
+  const shownSlots = ready && doctorId && date ? slots : null;
+
   return (
     <AppShell session={session}>
       <div className="flex items-center justify-between">
@@ -572,25 +572,25 @@ function BookAppointmentForm() {
 
               {doctorId &&
                 date &&
-                slots === null &&
+                shownSlots === null &&
                 !slotsError && (
                   <p className="text-sm text-muted-foreground">
                     Loading free slots...
                   </p>
                 )}
 
-              {slots !== null &&
-                slots.length === 0 && (
+              {shownSlots !== null &&
+                shownSlots.length === 0 && (
                   <p className="text-sm text-muted-foreground">
                     No free slots for this doctor on this
                     date. Try another day.
                   </p>
                 )}
 
-              {slots !== null &&
-                slots.length > 0 && (
+              {shownSlots !== null &&
+                shownSlots.length > 0 && (
                   <div className="flex flex-wrap gap-2">
-                    {slots.map((slot) => (
+                    {shownSlots.map((slot) => (
                       <Button
                         key={slot}
                         type="button"
