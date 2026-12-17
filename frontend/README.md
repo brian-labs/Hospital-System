@@ -1,388 +1,109 @@
-# Hospital Management System — Frontend
-
-A responsive web application for the Hospital Management System, built with **Next.js, TypeScript, Tailwind CSS and shadcn/ui**.
-
-The frontend provides hospital staff with a centralized interface for managing patients, appointments, clinical workflows, staff operations and financial records through a Spring Boot REST API.
-
-**Live application:** https://hospitalsystems.vercel.app
-
-**Backend API:** https://hospital-system-31wf.onrender.com
-
-**Main repository:** https://github.com/brian-labs/Hospital-System
-
----
-
-## Table of Contents
-
-- [Overview](#overview)
-- [Features](#features)
-- [Technology Stack](#technology-stack)
-- [Application Architecture](#application-architecture)
-- [Backend Integration](#backend-integration)
-- [Authentication and Authorization](#authentication-and-authorization)
-- [Getting Started](#getting-started)
-- [Environment Configuration](#environment-configuration)
-- [Running the Application](#running-the-application)
-- [Production Deployment](#production-deployment)
-- [Project Structure](#project-structure)
-- [Future Improvements](#future-improvements)
-
----
-
-## Overview
-
-The frontend is the presentation layer of the Hospital Management System.
-
-It communicates with the Spring Boot backend through REST API endpoints and provides role-aware interfaces for different categories of hospital staff.
-
-The application follows the Next.js App Router architecture and uses reusable components, shared API utilities and TypeScript interfaces to maintain consistency across the application.
-
-The frontend is designed to provide:
-
-- Responsive layouts for different screen sizes.
-- Consistent reusable UI components.
-- Clear navigation between hospital modules.
-- Permission-aware navigation and actions.
-- Centralized API communication.
-- Consistent loading, validation and error states.
-
-## Features
-
-### 1. Authentication and Access Control
-
-- Staff login interface.
-- JWT-based authentication.
-- Authenticated session handling.
-- Permission-aware navigation.
-- Protected application pages and actions.
-- Logout functionality.
-
-### 2. Dashboard
-
-- Centralized overview of hospital operations.
-- Operational statistics.
-- Quick access to frequently used modules.
-- Role-aware dashboard content.
-
-### 3. Patient Management
-
-- Patient registration.
-- Patient search and lookup.
-- Patient information viewing.
-- Patient record management.
-- Medical record number (MRN) support.
-
-### 4. Appointment Management
-
-- Appointment booking.
-- Appointment listing and filtering.
-- Appointment status management.
-- Patient check-in.
-- Appointment cancellation.
-- No-show recording.
-- Appointment rescheduling.
-- Rescheduling history.
-
-Appointment rescheduling is available to authorized hospital staff. Patients cannot independently reschedule their appointments.
-
-### 5. Doctor and Schedule Management
-
-- Doctor information and availability.
-- Weekly schedule visibility.
-- Appointment schedule management.
-- Available and booked appointment slots.
-- Schedule navigation.
-
-### 6. Clinical Records
-
-- Patient visit information.
-- Consultation notes.
-- Clinical record viewing and management.
-
-### 7. Billing and Payments
-
-- Invoice viewing.
-- Patient billing information.
-- Payment management.
-- Payment status visibility.
-
-### 8. Staff and Administration
-
-- Staff-related information.
-- Role-aware access to administrative functionality.
-- Department and staff management interfaces where authorized.
-
----
-
-## Technology Stack
-
-| Category | Technology |
-|---|---|
-| Framework | Next.js 16 |
-| Architecture | App Router |
-| Language | TypeScript |
-| Styling | Tailwind CSS |
-| UI Components | shadcn/ui |
-| Icons | Lucide React |
-| API Communication | Fetch API |
-| Backend | Spring Boot REST API |
-| Authentication | JWT |
-| Deployment | Vercel |
-| Version Control | Git and GitHub |
-
----
-
-## Application Architecture
-
-The frontend follows a component-based architecture using the Next.js App Router.
-
-Its main responsibilities are:
-
-**Pages and layouts**
-- Provide application routes and page layouts.
-- Organize navigation between modules.
-- Render the appropriate interface for each workflow.
-
-**Reusable components**
-- Shared buttons, forms, dialogs and tables.
-- Consistent status badges and alerts.
-- Reusable loading and error interfaces.
-
-**API layer**
-- Centralized communication with the backend.
-- Attaches authentication tokens to protected requests.
-- Handles API responses and request errors.
-- Provides a consistent interface for frontend modules.
-
-**Type definitions**
-- TypeScript interfaces for API responses and application data.
-- Shared types to improve consistency and reduce runtime mistakes.
-
-### Request flow
-
-```mermaid
-flowchart TD
-    A[Hospital Staff] --> B[Next.js Pages]
-    B --> C[Reusable UI Components]
-    C --> D[API Utility]
-    D --> E[JWT Authorization Header]
-    E -->|HTTPS Requests| F[Spring Boot REST API]
-    F --> G[Authentication and Authorization]
-    G --> H[Business Services]
-    H --> I[(PostgreSQL Database)]
-    F -->|JSON Response| D
-    D --> C
-    C --> B
-```
-
-## Backend Integration
-
-The frontend communicates with the Spring Boot backend through REST endpoints.
-
-The API base URL is configured through an environment variable:
-
-```env
-NEXT_PUBLIC_API_URL=http://localhost:8080
-```
-
-For production, the frontend uses:
-
-```env
-NEXT_PUBLIC_API_URL=https://hospital-system-31wf.onrender.com
-```
-
-The shared API utility handles:
-
-- HTTP requests.
-- JSON request and response handling.
-- Authentication headers.
-- API error handling.
-- Network error handling.
-
-Protected requests include the JWT access token in the Authorization header:
-
-```http
-Authorization: Bearer <access-token>
-```
-
-The backend remains responsible for validating authentication and enforcing permissions.
-
-## Authentication and Authorization
-
-The application uses JWT authentication integrated with the Spring Boot backend.
-
-After successful authentication, the frontend uses the authenticated user's information and permissions to determine which navigation items and actions should be available.
-
-Authorization responsibilities are separated:
-
-**Frontend**
-- Controls navigation visibility.
-- Displays or hides permission-dependent actions.
-- Handles authenticated application state.
-- Provides appropriate user feedback.
-
-**Backend**
-- Validates JWT tokens.
-- Enforces role and permission requirements.
-- Protects sensitive API operations.
-- Rejects unauthorized requests.
-
-Frontend visibility controls are not a substitute for backend authorization.
-
----
-
-## Getting Started
-
-### Prerequisites
-
-Ensure the following are installed:
-
-- Node.js
-- npm
-- Git
-- A running instance of the Hospital Management System backend, or access to the deployed API.
-
-### 1. Clone the repository
-
-The frontend is located inside the main Hospital Management System repository.
-
-```bash
-git clone https://github.com/brian-labs/Hospital-System.git
-cd Hospital-System/frontend
-```
-
-### 2. Configure environment variables
-
-Create your local environment file:
-
-```bash
-cp .env.example .env.local
-```
-
-Set the backend API URL:
-
-```env
-NEXT_PUBLIC_API_URL=http://localhost:8080
-```
-
-Make sure the backend is running and accessible at the configured address.
-
-### 3. Install dependencies
-
-```bash
-npm install
-```
-
-### 4. Start the development server
-
-```bash
-npm run dev
-```
-
-Open the application:
-
-http://localhost:3000
-
-The Next.js development server supports automatic updates when application files are changed.
-
----
-
-## Production Deployment
-
-The frontend is deployed on **Vercel**.
-
-**Production URL:** https://hospitalsystems.vercel.app
-
-### Production configuration
-
-Configure the following environment variable in Vercel:
-
-```env
-NEXT_PUBLIC_API_URL=https://hospital-system-31wf.onrender.com
-```
-
-Ensure the backend CORS configuration allows the deployed frontend origin:
-
-```env
-CORS_ALLOWED_ORIGINS=https://hospitalsystems.vercel.app
-```
-
-After changing environment variables, redeploy the application for the changes to take effect.
-
-### Deployment architecture
-
-| Component | Platform |
-|---|---|
-| Frontend | Vercel |
-| Backend API | Render |
-| Database | Neon PostgreSQL |
-| Source code | GitHub |
-
-The frontend is deployed independently from the backend, allowing each application to be maintained and deployed separately.
-
----
-
-## Project Structure
-
-The frontend follows the Next.js App Router structure.
+# Hospital Management System: Web App
+
+The web client for the [Hospital Management System](../README.md): a Next.js application for front-desk, clinical and billing staff, backed by a Spring Boot REST API.
+
+|              |                                                                              |
+| ------------ | ---------------------------------------------------------------------------- |
+| **Live app** | <https://hospitalsystems.vercel.app>                                         |
+| **API**      | <https://hospital-system-31wf.onrender.com>                                  |
+| **Stack**    | Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui |
+
+Demo accounts and the rescheduling walkthrough are in the [main README](../README.md#demo). The API runs on a free Render instance, so the first request after a quiet period can take up to a minute.
+
+## Screens
+
+| Route                                          | What it does                                                                               | Needs                                          |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------- |
+| `/login`                                       | Sign in                                                                                    | none                                           |
+| `/dashboard`                                   | Today's appointments, quick actions, and a notice when patients need rescheduling          | any user                                       |
+| `/patients`, `/patients/new`, `/patients/[id]` | Search, register and view patients                                                         | `PATIENT_READ` / `PATIENT_WRITE`               |
+| `/appointments`                                | List, filter by date, check in, cancel, mark no-show, "Needs reschedule" queue and history | `APPOINTMENT_READ`                             |
+| `/appointments/new`                            | Book an appointment, or move a flagged patient with `?reschedule=ID`                       | `APPOINTMENT_WRITE` / `APPOINTMENT_RESCHEDULE` |
+| `/appointments/[id]/visit-note`                | Record or read the consultation note                                                       | `VISITNOTE_READ` / `VISITNOTE_WRITE`           |
+| `/doctors`, `/doctors/[id]`                    | Doctor directory, details, register a doctor                                               | `DOCTOR_READ`                                  |
+| `/schedules`                                   | Per doctor: **Agenda** (day and week calendar), **Working hours**, **Time off**            | `SCHEDULE_READ` / `SCHEDULE_WRITE`             |
+| `/invoices`, `/invoices/[id]`                  | Invoices and payments                                                                      | `INVOICE_READ` / `PAYMENT_WRITE`               |
+| `/services`                                    | Service catalog                                                                            | `SERVICE_READ`                                 |
+| `/staff`, `/departments`, `/users`             | Staff, departments, users, roles and role permissions                                      | `STAFF_READ`, `DEPARTMENT_READ`, `USER_READ`   |
+
+The menu is built from the user's permissions, so a user never sees a screen they cannot open.
+
+## How it is built
 
 ```text
-frontend/
-│
-├── public/
-│
-├── src/
-│   ├── app/
-│   │   ├── login/
-│   │   ├── dashboard/
-│   │   └── ...
-│   │
-│   ├── components/
-│   │   ├── ui/
-│   │   └── ...
-│   │
-│   ├── lib/
-│   │   └── api.ts
-│   │
-│   └── ...
-│
-├── .env.example
-├── package.json
-├── tsconfig.json
-├── next.config.ts
-└── README.md
+src/
+├── app/                  routes (one folder per screen)
+├── components/           shared components; ui/ holds the shadcn primitives
+└── lib/
+    ├── api.ts            the only place that calls fetch
+    ├── session.ts        read, write and clear the signed-in session
+    ├── useSession.ts     hook that gates a page on being signed in
+    ├── navigation.ts     menu definition and the can() permission check
+    ├── slots.ts          free-slot calculation for the booking page
+    ├── schedule.ts       week and date helpers
+    ├── lookups.ts        shared hooks for doctor and patient name lookups
+    ├── errors.ts         turns any failure into a readable message
+    ├── format.ts         dates and money
+    └── types.ts          API types
 ```
 
-The structure separates application routes, reusable components and shared utilities.
+**One API helper.** `api<T>()` adds the bearer token, unwraps the API's `{ data }` envelope, and throws a typed `ApiRequestError` (status, code, message, field details). A 401 clears the session and returns the user to the login page, because tokens last 60 minutes. Screens never call `fetch` directly.
 
----
+**Permissions are a convenience, not security.** The login response carries the user's permissions. `can()` hides menu items and buttons the user cannot use, but the API checks every request, so editing the UI in the browser gains nothing.
 
-## Future Improvements
+**Forms** use react-hook-form with zod schemas. Failures from the API show next to the form instead of a generic error.
 
-Potential areas for continued frontend development include:
+## Notable design choices
 
-- [ ] Add comprehensive end-to-end tests.
-- [ ] Improve accessibility and keyboard navigation.
-- [ ] Add more detailed form validation and feedback.
-- [ ] Improve loading states and skeleton interfaces.
-- [ ] Add automated UI regression testing.
-- [ ] Optimize large data tables and pagination.
-- [ ] Improve mobile and tablet usability.
-- [ ] Add more comprehensive frontend error monitoring.
-- [ ] Improve automated frontend build and deployment checks.
+**Calendar as a time grid.** The doctor agenda places each booking at its real time in a 30-minute grid, shades working hours, hatches time off, and folds long empty stretches (a lunch break) into a thin strip so a busy day stays on one screen. Each day is fetched with its own request, so paging can never cut a day short. On a phone the week becomes one expandable row per day.
 
----
+**Slot logic mirrors the backend, which stays the authority.** The booking page hides slots that are in the past, already taken, outside working hours, or inside a doctor's time off. That is only a convenience: the server validates every booking again and its error is shown if the two disagree.
+
+**Rescheduling reuses the booking screen.** `/appointments/new?reschedule=ID` keeps the patient fixed, lets the doctor change, and confirms through the reschedule endpoint. One screen, one slot picker, so the two flows cannot drift apart.
+
+**Cache Components.** The app enables Next.js `cacheComponents`, which prerenders pages at build time. Anything that depends on the current time or the signed-in user is read only after the session gate, so the build never bakes in a stale date.
+
+## Run locally
+
+Requires Node.js 22 and a running API, local or hosted.
+
+```bash
+cd frontend
+cp .env.example .env.local      # NEXT_PUBLIC_API_URL=http://localhost:8080
+npm install
+npm run dev                     # http://localhost:3000
+```
+
+| Script          | Purpose                                       |
+| --------------- | --------------------------------------------- |
+| `npm run dev`   | Development server                            |
+| `npm run build` | Production build (type-checks and prerenders) |
+| `npm start`     | Serve the production build                    |
+| `npm run lint`  | ESLint                                        |
+
+## Configuration
+
+| Variable              | Purpose             |
+| --------------------- | ------------------- |
+| `NEXT_PUBLIC_API_URL` | Base URL of the API |
+
+`NEXT_PUBLIC_` values are compiled into the bundle at build time, so changing one needs a rebuild. The API must also allow this app's origin in its `CORS_ALLOWED_ORIGINS`.
+
+## Deployment
+
+The app is deployed on Vercel with the project's root directory set to `frontend`. Set `NEXT_PUBLIC_API_URL=https://hospital-system-31wf.onrender.com` in the project's environment settings and redeploy.
+
+GitHub Actions runs `npm ci`, `npm run lint` and `npm run build` on every push and pull request, so a type error or lint failure blocks the merge.
+
+## Limitations and next steps
+
+- **No automated tests.** The lint and type-checked build catch many errors, but there are no component or end-to-end tests. A Playwright test of the booking and rescheduling flow is the most valuable first addition.
+- **Session in `sessionStorage`.** It clears when the tab closes and there is no refresh token, so users sign in again after 60 minutes. A token in browser storage is readable by any script on the page, so an httpOnly cookie would be safer.
+- **Data fetching is plain `useEffect` and `fetch`.** A query library would add caching and retries. The week agenda makes seven requests, which a "bookings between two dates" endpoint would reduce to one.
+- **Role changes apply at the next login,** because permissions are read from the token.
+- **Accessibility:** controls are labelled and keyboard-reachable, but the calendar has not been audited with a screen reader.
 
 ## Author
 
-**Brian Muigai**
-
-Software Engineering | Full-Stack Development
-
-- Portfolio: https://brianmuigai.vercel.app
-- LinkedIn: https://www.linkedin.com/in/brian-muigai/
-- GitHub: https://github.com/brian-labs
-
----
-
-*Part of the Hospital Management System full-stack project. Built with Next.js and TypeScript, integrated with a Spring Boot REST API.*
+**Brian Muigai** · Software engineering, full-stack development
+[Portfolio](https://brianmuigai.vercel.app) · [LinkedIn](https://www.linkedin.com/in/brian-muigai/) · [GitHub](https://github.com/brian-labs)
