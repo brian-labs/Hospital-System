@@ -16,11 +16,11 @@ A full-stack hospital system: a Spring Boot REST API over a PostgreSQL schema, a
 
 | Dashboard | Doctor agenda |
 | --- | --- |
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Doctor agenda](docs/screenshots/agenda-week.png) |
+| ![Dashboard](https://raw.githubusercontent.com/brian-labs/Hospital-System/main/docs/screenshots/dashboard.png) | ![Doctor agenda](https://raw.githubusercontent.com/brian-labs/Hospital-System/main/docs/screenshots/agenda-week.png) |
 
-| Rescheduling queue | Weekly schedule |
+| Rescheduling queue | Working hours |
 | --- | --- |
-| ![Rescheduling queue](docs/screenshots/reschedule-queue.png) | ![Weekly schedule](docs/screenshots/schedule-hours.png) |
+| ![Rescheduling queue](https://raw.githubusercontent.com/brian-labs/Hospital-System/main/docs/screenshots/reschedule-queue.png) | ![Working hours](https://raw.githubusercontent.com/brian-labs/Hospital-System/main/docs/screenshots/schedule-hours.png) |
 
 
 ## Contents
