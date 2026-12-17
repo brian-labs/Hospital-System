@@ -1,107 +1,262 @@
-# Hospital Management System: Web App
+# Hospital Management System
 
-The web client for the [Hospital Management System](../README.md): a Next.js application for front-desk, clinical and billing staff, backed by a Spring Boot REST API.
+[![CI](https://github.com/brian-labs/Hospital-System/actions/workflows/ci.yml/badge.svg)](https://github.com/brian-labs/Hospital-System/actions/workflows/ci.yml)
 
-|              |                                                                              |
-| ------------ | ---------------------------------------------------------------------------- |
-| **Live app** | <https://hospitalsystems.vercel.app>                                         |
-| **API**      | <https://hospital-system-31wf.onrender.com>                                  |
-| **Stack**    | Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui |
+A full-stack hospital system: a Spring Boot REST API over a PostgreSQL schema, and a Next.js web app for front-desk, clinical and billing staff. A patient can be registered, booked, checked in, seen by a doctor, billed and charged in one connected flow, with every step guarded by role-based permissions.
 
-Demo accounts and the rescheduling walkthrough are in the [main README](../README.md#demo). The API runs on a free Render instance, so the first request after a quiet period can take up to a minute.
+|              |                                                                                                              |
+| ------------ | ------------------------------------------------------------------------------------------------------------ |
+| **Live app** | <https://hospitalsystems.vercel.app>                                                                         |
+| **API**      | <https://hospital-system-31wf.onrender.com> ([health](https://hospital-system-31wf.onrender.com/api/health)) |
+| **Stack**    | Java 25 · Spring Boot 4 · PostgreSQL 17 · Flyway · Next.js 16 · TypeScript · Tailwind · shadcn/ui            |
 
-## Screens
+> The API runs on a free Render instance that sleeps when idle. The first request after a quiet period can take 30–60 seconds while it wakes up.
 
-| Route                                          | What it does                                                                               | Needs                                          |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------- |
-| `/login`                                       | Sign in                                                                                    | none                                           |
-| `/dashboard`                                   | Today's appointments, quick actions, and a notice when patients need rescheduling          | any user                                       |
-| `/patients`, `/patients/new`, `/patients/[id]` | Search, register and view patients                                                         | `PATIENT_READ` / `PATIENT_WRITE`               |
-| `/appointments`                                | List, filter by date, check in, cancel, mark no-show, "Needs reschedule" queue and history | `APPOINTMENT_READ`                             |
-| `/appointments/new`                            | Book an appointment, or move a flagged patient with `?reschedule=ID`                       | `APPOINTMENT_WRITE` / `APPOINTMENT_RESCHEDULE` |
-| `/appointments/[id]/visit-note`                | Record or read the consultation note                                                       | `VISITNOTE_READ` / `VISITNOTE_WRITE`           |
-| `/doctors`, `/doctors/[id]`                    | Doctor directory, details, register a doctor                                               | `DOCTOR_READ`                                  |
-| `/schedules`                                   | Per doctor: **Agenda** (day and week calendar), **Working hours**, **Time off**            | `SCHEDULE_READ` / `SCHEDULE_WRITE`             |
-| `/invoices`, `/invoices/[id]`                  | Invoices and payments                                                                      | `INVOICE_READ` / `PAYMENT_WRITE`               |
-| `/services`                                    | Service catalog                                                                            | `SERVICE_READ`                                 |
-| `/staff`, `/departments`, `/users`             | Staff, departments, users, roles and role permissions                                      | `STAFF_READ`, `DEPARTMENT_READ`, `USER_READ`   |
+## Screenshots
 
-The menu is built from the user's permissions, so a user never sees a screen they cannot open.
+| Dashboard | Doctor agenda |
+| --- | --- |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Doctor agenda](docs/screenshots/agenda-week.png) |
 
-## How it is built
+| Rescheduling queue | Weekly schedule |
+| --- | --- |
+| ![Rescheduling queue](docs/screenshots/reschedule-queue.png) | ![Weekly schedule](docs/screenshots/schedule-hours.png) |
 
-```text
-src/
-├── app/                  routes (one folder per screen)
-├── components/           shared components; ui/ holds the shadcn primitives
-└── lib/
-    ├── api.ts            the only place that calls fetch
-    ├── session.ts        read, write and clear the signed-in session
-    ├── useSession.ts     hook that gates a page on being signed in
-    ├── navigation.ts     menu definition and the can() permission check
-    ├── slots.ts          free-slot calculation for the booking page
-    ├── schedule.ts       week and date helpers
-    ├── lookups.ts        shared hooks for doctor and patient name lookups
-    ├── errors.ts         turns any failure into a readable message
-    ├── format.ts         dates and money
-    └── types.ts          API types
+
+## Contents
+
+[Features](#features) · [Demo](#demo) · [Architecture](#architecture) · [Design decisions](#design-decisions) · [Security](#security-model) · [Run locally](#run-locally) · [Configuration](#configuration) · [Deployment](#deployment) · [Testing](#testing-and-ci) · [Limitations and roadmap](#limitations-and-roadmap)
+
+## Features
+
+| Area               | What is built                                                                                                                                                                                                                                                                                        |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Front desk**     | Patient registration and search with generated MRNs. Book, check in, cancel and mark no-show. Bill a visit and take payment                                                                                                                                                                          |
+| **Clinical**       | Doctor directory, weekly working hours, a day and week calendar of each doctor's bookings, visit notes (recording one completes the appointment)                                                                                                                                                     |
+| **Rescheduling**   | Closing or removing a doctor's working block (it is set to Unavailable), or adding time off, flags booked patients as `RESCHEDULE_REQUIRED`. Reception or an admin moves them to a new slot or doctor. The old appointment is cancelled and linked to its replacement, with who moved it and when, and a history endpoint lists every move |
+| **Billing**        | Service catalog, invoices, partial and full payments by method, with a balance that cannot go negative                                                                                                                                                                                               |
+| **Administration** | Departments and department heads, staff, users, roles and editable role permissions                                                                                                                                                                                                                  |
+| **Access control** | Stateless JWT. Every endpoint declares the permission it needs, and the UI shows only what the signed-in user can use                                                                                                                                                                                |
+
+Pharmacy, laboratory, inpatient care and payroll exist in the schema and migrations but have no API or screens yet. See [Limitations and roadmap](#limitations-and-roadmap).
+
+## Demo
+
+Sign in with one of these accounts. Each sees a different menu because the screens follow the permissions in their token.
+
+| Username     | Password    | Role         | Can                                                      |
+| ------------ | ----------- | ------------ | -------------------------------------------------------- |
+| `admin`      | `Admin123!` | Admin        | Everything, including doctor time off and role editing   |
+| `reception`  | `Demo123!`  | Receptionist | Register, book, check in, bill, take payment, reschedule |
+| `dr.otieno`  | `Demo123!`  | Doctor       | View the agenda, record visit notes                      |
+| `accountant` | `Demo123!`  | Accountant   | Invoices, payments, service catalog (no patient records) |
+
+**The rescheduling flow (about two minutes):**
+
+1. As `admin`, open **Schedules**, choose a doctor who has bookings, and add **time off** for one of those days. The form says how many booked patients it will affect.
+2. The agenda hatches that day as "Away" and marks the patients **Needs reschedule**.
+3. Sign in as `reception`. The dashboard shows how many patients need a new time.
+4. Open the list and press **Reschedule**. The booking page hides times the doctor is away. Confirm a new slot.
+5. The appointments list now shows the original as "Moved to appointment #N".
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U[Hospital staff] --> W[Next.js app<br/>Vercel]
+    W -->|REST + JWT| A[Spring Boot API<br/>Render]
+    A --> D[(PostgreSQL<br/>Neon)]
+    F[Flyway migrations] --> D
+    CI[GitHub Actions] -.build and test.-> A
 ```
 
-**One API helper.** `api<T>()` adds the bearer token, unwraps the API's `{ data }` envelope, and throws a typed `ApiRequestError` (status, code, message, field details). A 401 clears the session and returns the user to the login page, because tokens last 60 minutes. Screens never call `fetch` directly.
+The API is a layered monolith organised by module (`identity`, `security`, `hr`, `patient`, `outpatient`, `finance`, `common`). Each request goes through three layers:
 
-**Permissions are a convenience, not security.** The login response carries the user's permissions. `can()` hides menu items and buttons the user cannot use, but the API checks every request, so editing the UI in the browser gains nothing.
+- **Controller:** HTTP concerns and request validation, mapped through DTOs. No business logic.
+- **Service:** owns the transaction boundary and the business rules.
+- **Repository:** persistence and queries (Spring Data JPA).
 
-**Forms** use react-hook-form with zod schemas. Failures from the API show next to the form instead of a generic error.
+Every failure, including authentication and authorisation failures, goes through one exception hierarchy and is returned in a single response shape, so clients never see stack traces or ad-hoc errors.
 
-## Notable design choices
+The frontend uses the Next.js App Router. One `api()` helper attaches the token, unwraps the response envelope and turns failures into typed errors. See [`frontend/README.md`](frontend/README.md).
 
-**Calendar as a time grid.** The doctor agenda places each booking at its real time in a 30-minute grid, shades working hours, hatches time off, and folds long empty stretches (a lunch break) into a thin strip so a busy day stays on one screen. Each day is fetched with its own request, so paging can never cut a day short. On a phone the week becomes one expandable row per day.
+![Schema overview](docs/architecture/full.jpg)
 
-**Slot logic mirrors the backend, which stays the authority.** The booking page hides slots that are in the past, already taken, outside working hours, or inside a doctor's time off. That is only a convenience: the server validates every booking again and its error is shown if the two disagree.
+The schema has 52 tables across Identity, Outpatient, Inpatient, Pharmacy, Laboratory, Finance, HR and System. The API implements Identity, Security, HR, Patients, Outpatient and Finance. The full diagram is in [`docs/architecture/full.jpg`](docs/architecture/full.jpg).
 
-**Rescheduling reuses the booking screen.** `/appointments/new?reschedule=ID` keeps the patient fixed, lets the doctor change, and confirms through the reschedule endpoint. One screen, one slot picker, so the two flows cannot drift apart.
+## Design decisions
 
-**Cache Components.** The app enables Next.js `cacheComponents`, which prerenders pages at build time. Anything that depends on the current time or the signed-in user is read only after the session gate, so the build never bakes in a stale date.
+**1. Rules live where they can be guaranteed.**
+A rule that must hold for every caller and concerns a single row is a database constraint. A rule that depends on other rows or modules is enforced in the service layer, inside a transaction. Constraints protect the data from bugs that have not been written yet, but they cannot express workflow, and the service layer cannot be the only line of defence.
+
+| Database                                                                   | Service layer                                          |
+| -------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Unique usernames, MRNs and employee numbers                                | A booking must fall inside an available schedule block |
+| Valid values on every status column                                        | No booking inside a doctor's time off                  |
+| One appointment per doctor and per patient in a time slot (unique indexes) | Appointment state transitions                          |
+| Non-negative amounts, coverage between 0 and 100%                          | A payment cannot exceed the outstanding balance        |
+
+**2. Appointments are a state machine, and rescheduling is a transition, not an edit.**
+An appointment moves `BOOKED → CHECKED_IN → COMPLETED`, or to `CANCELLED` or `NO_SHOW`. A schedule change moves it to `RESCHEDULE_REQUIRED`, a transition only the system can make. That state still holds the slot, and the only way out is `CANCELLED`, because rescheduling creates a **new** appointment and cancels the old one in a single transaction, linking the two and recording who did it and when. Booking and rescheduling share the same slot validation, so the two paths cannot drift apart. _Trade-off:_ history shows two rows instead of one edited row, which is what keeps the audit trail honest.
+
+**3. Check-then-write operations take a row lock.**
+Two people can try to pay the same invoice, or reschedule the same appointment, at the same moment, and both would pass a plain check. The service loads the invoice or appointment with a pessimistic write lock (`SELECT … FOR UPDATE`) inside the transaction, so competing requests for one record queue while the rest of the system is unaffected. _Trade-off:_ locks cost throughput, so they are scoped to a single row.
+
+**4. Staff is the base table.**
+Every employee has a `Staff` row, and `Doctors` extends it with clinical details. One person lives in one place, and staff who never log in simply have no user account. _Trade-off:_ an extra join on doctor queries, in exchange for a single source of truth for employment data.
+
+**5. Schema changes are forward-only and reproducible.**
+Migrations are versioned Flyway scripts. An applied migration is never edited; fixes ship as a new version. Roles, permissions and departments are seeded by migrations, so every environment starts identical, and CI proves it by rebuilding an empty database on every push. Demo data is a separate repeatable script that never runs in normal startup.
+
+**6. Authentication is stateless, with permissions in the token.**
+A filter validates a signed JWT on each request, and each endpoint declares the permission it needs. _Trade-off:_ because permissions are read from the token, a role change takes effect at the user's next login.
+
+## Security model
+
+- Passwords are hashed; the API never returns them.
+- JWTs are signed with a secret supplied through the environment and expire after 60 minutes.
+- Authorisation is enforced by the backend on every endpoint. The frontend hides actions the user cannot perform as a convenience only, never as a security boundary.
+- CORS accepts only the origins listed in `CORS_ALLOWED_ORIGINS`.
+- Secrets and database credentials are read from environment variables and are not committed.
 
 ## Run locally
 
-Requires Node.js 22 and a running API, local or hosted.
+**Prerequisites:** Java 25, PostgreSQL 17, Node.js 22.
+
+**1. Backend**
+
+```bash
+git clone https://github.com/brian-labs/Hospital-System.git
+cd Hospital-System
+
+createdb hospital_db
+export DB_USERNAME=<postgres user>
+export DB_PASSWORD=<postgres password>
+export JWT_SECRET=<at least 32 characters>
+
+./mvnw spring-boot:run
+```
+
+Flyway applies all migrations on startup. The API is at <http://localhost:8080> and the Swagger UI at <http://localhost:8080/swagger-ui.html>.
+
+**2. Demo data (optional)**
+
+The `demo` profile loads sample patients, doctors, schedules and invoices from `src/main/resources/db/demo/R__demo_data.sql`. It uses a separate local database so your real one stays clean:
+
+```bash
+createdb hospital_demo
+SPRING_PROFILES_ACTIVE=demo ./mvnw spring-boot:run
+```
+
+**3. Frontend**
 
 ```bash
 cd frontend
-cp .env.example .env.local      # NEXT_PUBLIC_API_URL=http://localhost:8080
+cp .env.example .env.local     # NEXT_PUBLIC_API_URL=http://localhost:8080
 npm install
-npm run dev                     # http://localhost:3000
+npm run dev                    # http://localhost:3000
 ```
-
-| Script          | Purpose                                       |
-| --------------- | --------------------------------------------- |
-| `npm run dev`   | Development server                            |
-| `npm run build` | Production build (type-checks and prerenders) |
-| `npm start`     | Serve the production build                    |
-| `npm run lint`  | ESLint                                        |
 
 ## Configuration
 
-| Variable              | Purpose             |
-| --------------------- | ------------------- |
-| `NEXT_PUBLIC_API_URL` | Base URL of the API |
+**Backend**
 
-`NEXT_PUBLIC_` values are compiled into the bundle at build time, so changing one needs a rebuild. The API must also allow this app's origin in its `CORS_ALLOWED_ORIGINS`.
+| Variable               | Purpose                                      | Default                                        |
+| ---------------------- | -------------------------------------------- | ---------------------------------------------- |
+| `DB_URL`               | JDBC connection string                       | `jdbc:postgresql://localhost:5432/hospital_db` |
+| `DB_USERNAME`          | Database user                                | `postgres`                                     |
+| `DB_PASSWORD`          | Database password                            | none, required                                 |
+| `JWT_SECRET`           | Token signing secret, at least 32 characters | none, required                                 |
+| `CORS_ALLOWED_ORIGINS` | Browser origins allowed to call the API      | `http://localhost:3000`                        |
+| `PORT`                 | HTTP port (set by Render)                    | `10000` in the container                       |
+
+**Frontend**
+
+| Variable              | Purpose                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_API_URL` | Base URL of the API. It is compiled in at build time, so changing it needs a redeploy |
+
+## API highlights
+
+The full, interactive reference is the Swagger UI. The rescheduling endpoints:
+
+| Method and path                             | Permission               | Purpose                                                  |
+| ------------------------------------------- | ------------------------ | -------------------------------------------------------- |
+| `POST /api/doctors/{id}/unavailability`     | `SCHEDULE_WRITE`         | Add time off; booked patients in that window are flagged |
+| `GET /api/doctors/{id}/unavailability`      | `SCHEDULE_READ`          | List a doctor's time off                                 |
+| `GET /api/appointments/reschedule-required` | `APPOINTMENT_RESCHEDULE` | Patients who need a new time                             |
+| `POST /api/appointments/{id}/reschedule`    | `APPOINTMENT_RESCHEDULE` | Move a patient to a new slot or doctor                   |
+| `GET /api/appointments/reschedule-history`  | `APPOINTMENT_RESCHEDULE` | Every move, with who and when                            |
 
 ## Deployment
 
-The app is deployed on Vercel with the project's root directory set to `frontend`. Set `NEXT_PUBLIC_API_URL=https://hospital-system-31wf.onrender.com` in the project's environment settings and redeploy.
+| Component | Host   | Notes                                                                                    |
+| --------- | ------ | ---------------------------------------------------------------------------------------- |
+| Frontend  | Vercel | Set `NEXT_PUBLIC_API_URL` to the API address                                             |
+| API       | Render | Docker deployment from the root `Dockerfile` (multi-stage build, JRE-only runtime image) |
+| Database  | Neon   | PostgreSQL; use a JDBC URL with `sslmode=require`                                        |
 
-GitHub Actions runs `npm ci`, `npm run lint` and `npm run build` on every push and pull request, so a type error or lint failure blocks the merge.
+Set the backend variables from the [table above](#configuration) in Render's environment settings. Flyway creates the schema on the first start.
 
-## Limitations and next steps
+**Loading demo data into a hosted database.** The `demo` profile points at a local database, so do not enable it on Render. After the API has started once and created the schema, load the demo script directly:
 
-- **No automated tests.** The lint and type-checked build catch many errors, but there are no component or end-to-end tests. A Playwright test of the booking and rescheduling flow is the most valuable first addition.
-- **Session in `sessionStorage`.** It clears when the tab closes and there is no refresh token, so users sign in again after 60 minutes. A token in browser storage is readable by any script on the page, so an httpOnly cookie would be safer.
-- **Data fetching is plain `useEffect` and `fetch`.** A query library would add caching and retries. The week agenda makes seven requests, which a "bookings between two dates" endpoint would reduce to one.
-- **Role changes apply at the next login,** because permissions are read from the token.
-- **Accessibility:** controls are labelled and keyboard-reachable, but the calendar has not been audited with a screen reader.
+```bash
+psql "<neon connection string>" -v ON_ERROR_STOP=1 \
+  -f src/main/resources/db/demo/R__demo_data.sql
+```
+
+Demo credentials are public and the data is fictional. Do not use them with real patient information.
+
+## Testing and CI
+
+```bash
+./mvnw verify
+```
+
+The backend has 25 test classes. Repository and migration tests run against a real PostgreSQL instance, so constraints and migrations behave as they do in production. For example, one test asserts that the database rejects a duplicate username, and another that the rescheduling permission is granted to the right roles by its migration. Service rules, including the appointment state machine and the schedule-change logic, are unit-tested with Mockito. A security integration test checks that endpoints reject callers without the required permission.
+
+GitHub Actions runs two jobs on every push and pull request: the backend build and tests against a PostgreSQL service container, and the frontend install, lint and production build.
+
+## Limitations and roadmap
+
+**Known limitations**
+
+- The `admin` account is seeded by migration V9 with a public demo password (`Admin123!`) in every environment. Change it on any real deployment, or replace the seed with a first-run bootstrap.
+- Removing a doctor's time off does not restore patients already marked "Needs reschedule"; they are rescheduled or cancelled.
+- Tests need a PostgreSQL instance from the environment. Testcontainers would make them self-contained.
+- The row locks are not yet covered by a test that fires simultaneous requests.
+- JWT signing keys come from configuration, and key rotation is not implemented.
+- The frontend has no automated tests.
+
+**Roadmap**
+
+- [x] Schema design and ERD, Flyway migrations
+- [x] Identity, JWT authentication, permission-based access control
+- [x] HR: departments, staff, doctors
+- [x] Patients, outpatient scheduling, appointments, visit notes
+- [x] Doctor time off and appointment rescheduling with history
+- [x] Finance: service catalog, invoices, payments
+- [x] Web application for the modules above
+- [x] CI and deployment (Vercel, Render, Neon)
+- [ ] Pharmacy and laboratory APIs and screens (schema in place)
+- [ ] Application audit log (table in place, not yet written to)
+- [ ] Payroll, leave and rostering
+- [ ] Concurrency tests and Testcontainers
+
+## Project structure
+
+```text
+Hospital-System/
+├── src/main/java/com/hospital_system/   API, one package per module
+├── src/main/resources/db/
+│   ├── migrations/                      Flyway migrations (V1 to V20)
+│   └── demo/                            repeatable demo data script
+├── src/test/                            unit, repository, migration and security tests
+├── frontend/                            Next.js application
+├── docs/architecture/                   ERD
+├── .github/workflows/ci.yml             CI pipeline
+└── Dockerfile                           API container image
+```
 
 ## Author
 
