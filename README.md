@@ -12,17 +12,16 @@ A full-stack hospital system: a Spring Boot REST API over a PostgreSQL schema, a
 
 > The API runs on a free Render instance that sleeps when idle. The first request after a quiet period can take 30–60 seconds while it wakes up.
 
-<!--
-Add screenshots to docs/screenshots/ and uncomment:
+## Screenshots
 
 | Dashboard | Doctor agenda |
 | --- | --- |
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Agenda](docs/screenshots/agenda-week.png) |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Doctor agenda](docs/screenshots/agenda-week.png) |
 
-| Needs-reschedule queue | Reschedule |
+| Rescheduling queue | Weekly schedule |
 | --- | --- |
-| ![Queue](docs/screenshots/reschedule-queue.png) | ![Reschedule](docs/screenshots/reschedule.png) |
--->
+| ![Rescheduling queue](docs/screenshots/reschedule-queue.png) | ![Weekly schedule](docs/screenshots/schedule-hours.png) |
+
 
 ## Contents
 
