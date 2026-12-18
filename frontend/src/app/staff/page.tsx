@@ -109,7 +109,7 @@ function StaffList({
     };
   }, [departmentId]);
 
-  const members = data?.content ?? [];
+const members = useMemo(() => data?.content ?? [], [data]);
 
   const showSalary = members.some((member) => member.salary !== null);
 

@@ -196,7 +196,12 @@ The full, interactive reference is the Swagger UI. The rescheduling endpoints:
 | API       | Render | Docker deployment from the root `Dockerfile` (multi-stage build, JRE-only runtime image) |
 | Database  | Neon   | PostgreSQL; use a JDBC URL with `sslmode=require`                                        |
 
-Set the backend variables from the [table above](#configuration) in Render's environment settings. Flyway creates the schema on the first start.
+| Component   | Platform        |
+| ----------- | --------------- |
+| Frontend    | Vercel          |
+| Backend API | Render          |
+| Database    | Neon PostgreSQL |
+| Source code | GitHub          |
 
 **Loading demo data into a hosted database.** The `demo` profile points at a local database, so do not enable it on Render. After the API has started once and created the schema, load the demo script directly:
 
@@ -209,11 +214,38 @@ Demo credentials are public and the data is fictional. Do not use them with real
 
 ## Testing and CI
 
-```bash
-./mvnw verify
+```text
+frontend/
+│
+├── public/
+│
+├── src/
+│   ├── app/
+│   │   ├── login/
+│   │   ├── dashboard/
+│   │   └── ...
+│   │
+│   ├── components/
+│   │   ├── ui/
+│   │   └── ...
+│   │
+│   ├── lib/
+│   │   ├── api.ts
+│   │   ├── slots.ts
+│   │   ├── slots.test.ts
+│   │   ├── schedule.ts
+│   │   └── schedule.test.ts
+│   │
+│   └── ...
+│
+├── .env.example
+├── package.json
+├── tsconfig.json
+├── next.config.ts
+└── README.md
 ```
 
-The backend has 25 test classes. Repository and migration tests run against a real PostgreSQL instance, so constraints and migrations behave as they do in production. For example, one test asserts that the database rejects a duplicate username, and another that the rescheduling permission is granted to the right roles by its migration. Service rules, including the appointment state machine and the schedule-change logic, are unit-tested with Mockito. A security integration test checks that endpoints reject callers without the required permission.
+The structure separates application routes, reusable components, shared utilities and unit tests.
 
 GitHub Actions runs two jobs on every push and pull request: the backend build and tests against a PostgreSQL service container, and the frontend install, lint and production build.
 
@@ -221,12 +253,16 @@ GitHub Actions runs two jobs on every push and pull request: the backend build a
 
 **Known limitations**
 
-- The `admin` account is seeded by migration V9 with a public demo password (`Admin123!`) in every environment. Change it on any real deployment, or replace the seed with a first-run bootstrap.
-- Removing a doctor's time off does not restore patients already marked "Needs reschedule"; they are rescheduled or cancelled.
-- Tests need a PostgreSQL instance from the environment. Testcontainers would make them self-contained.
-- The row locks are not yet covered by a test that fires simultaneous requests.
-- JWT signing keys come from configuration, and key rotation is not implemented.
-- The frontend has no automated tests.
+- [ ] Add component and page-level tests.
+- [ ] Add comprehensive end-to-end tests for critical hospital workflows.
+- [ ] Improve accessibility and keyboard navigation.
+- [ ] Add more detailed form validation and feedback.
+- [ ] Improve loading states and skeleton interfaces.
+- [ ] Add automated UI regression testing.
+- [ ] Optimize large data tables and pagination.
+- [ ] Improve mobile and tablet usability.
+- [ ] Add more comprehensive frontend error monitoring.
+- [ ] Improve automated frontend build and deployment checks.
 
 **Roadmap**
 
@@ -245,20 +281,10 @@ GitHub Actions runs two jobs on every push and pull request: the backend build a
 
 ## Project structure
 
-```text
-Hospital-System/
-├── src/main/java/com/hospital_system/   API, one package per module
-├── src/main/resources/db/
-│   ├── migrations/                      Flyway migrations (V1 to V20)
-│   └── demo/                            repeatable demo data script
-├── src/test/                            unit, repository, migration and security tests
-├── frontend/                            Next.js application
-├── docs/architecture/                   ERD
-├── .github/workflows/ci.yml             CI pipeline
-└── Dockerfile                           API container image
-```
+- Portfolio: <https://brianmuigai.vercel.app>
+- LinkedIn: <https://www.linkedin.com/in/brian-muigai/>
+- GitHub: <https://github.com/brian-labs>
 
 ## Author
 
-**Brian Muigai** · Software engineering, full-stack development
-[Portfolio](https://brianmuigai.vercel.app) · [LinkedIn](https://www.linkedin.com/in/brian-muigai/) · [GitHub](https://github.com/brian-labs)
+_Part of the Hospital Management System full-stack project. Built with Next.js and TypeScript, integrated with a Spring Boot REST API._
