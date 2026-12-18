@@ -4,11 +4,11 @@ A responsive web application for the Hospital Management System, built with **Ne
 
 The frontend provides hospital staff with a centralized interface for managing patients, appointments, clinical workflows, staff operations and financial records through a Spring Boot REST API.
 
-**Live application:** https://hospitalsystems.vercel.app
+**Live application:** <https://hospitalsystems.vercel.app>
 
-**Backend API:** https://hospital-system-31wf.onrender.com
+**Backend API:** <https://hospital-system-31wf.onrender.com>
 
-**Main repository:** https://github.com/brian-labs/Hospital-System
+**Main repository:** <https://github.com/brian-labs/Hospital-System>
 
 ---
 
@@ -17,6 +17,7 @@ The frontend provides hospital staff with a centralized interface for managing p
 - [Overview](#overview)
 - [Features](#features)
 - [Technology Stack](#technology-stack)
+- [Testing](#testing)
 - [Application Architecture](#application-architecture)
 - [Backend Integration](#backend-integration)
 - [Authentication and Authorization](#authentication-and-authorization)
@@ -116,19 +117,59 @@ Appointment rescheduling is available to authorized hospital staff. Patients can
 
 ## Technology Stack
 
-| Category | Technology |
-|---|---|
-| Framework | Next.js 16 |
-| Architecture | App Router |
-| Language | TypeScript |
-| Styling | Tailwind CSS |
-| UI Components | shadcn/ui |
-| Icons | Lucide React |
-| API Communication | Fetch API |
-| Backend | Spring Boot REST API |
-| Authentication | JWT |
-| Deployment | Vercel |
-| Version Control | Git and GitHub |
+| Category          | Technology           |
+| ----------------- | -------------------- |
+| Framework         | Next.js 16           |
+| Architecture      | App Router           |
+| Language          | TypeScript           |
+| Styling           | Tailwind CSS         |
+| UI Components     | shadcn/ui            |
+| Icons             | Lucide React         |
+| API Communication | Fetch API            |
+| Backend           | Spring Boot REST API |
+| Authentication    | JWT                  |
+| Unit Testing      | Vitest               |
+| Deployment        | Vercel               |
+| Version Control   | Git and GitHub       |
+
+---
+
+## Testing
+
+The frontend uses **Vitest** for automated unit testing.
+
+Current unit tests focus on scheduling logic, including:
+
+- Determining which appointment time slots are available for booking.
+- Identifying which existing bookings are affected by doctor time-off blocks.
+- Validating scheduling-related business rules.
+
+### Running Tests
+
+Run the frontend unit tests:
+
+```bash
+npm test
+```
+
+Run lint checks:
+
+```bash
+npm run lint
+```
+
+### Current Test Coverage
+
+The current automated tests cover scheduling utilities located in `src/lib/`.
+
+The test suite includes two test files:
+
+- `slots.test.ts`
+- `schedule.test.ts`
+
+These tests verify the scheduling logic that determines available booking times and the appointments affected by doctor time-off blocks.
+
+**Testing limitations:** React components, application pages and end-to-end user workflows are not currently covered by automated tests. These remain areas for future testing improvements.
 
 ---
 
@@ -139,22 +180,26 @@ The frontend follows a component-based architecture using the Next.js App Router
 Its main responsibilities are:
 
 **Pages and layouts**
+
 - Provide application routes and page layouts.
 - Organize navigation between modules.
 - Render the appropriate interface for each workflow.
 
 **Reusable components**
+
 - Shared buttons, forms, dialogs and tables.
 - Consistent status badges and alerts.
 - Reusable loading and error interfaces.
 
 **API layer**
+
 - Centralized communication with the backend.
 - Attaches authentication tokens to protected requests.
 - Handles API responses and request errors.
 - Provides a consistent interface for frontend modules.
 
 **Type definitions**
+
 - TypeScript interfaces for API responses and application data.
 - Shared types to improve consistency and reduce runtime mistakes.
 
@@ -174,6 +219,8 @@ flowchart TD
     D --> C
     C --> B
 ```
+
+---
 
 ## Backend Integration
 
@@ -216,12 +263,14 @@ After successful authentication, the frontend uses the authenticated user's info
 Authorization responsibilities are separated:
 
 **Frontend**
+
 - Controls navigation visibility.
 - Displays or hides permission-dependent actions.
 - Handles authenticated application state.
 - Provides appropriate user feedback.
 
 **Backend**
+
 - Validates JWT tokens.
 - Enforces role and permission requirements.
 - Protects sensitive API operations.
@@ -281,9 +330,15 @@ npm run dev
 
 Open the application:
 
-http://localhost:3000
+<http://localhost:3000>
 
 The Next.js development server supports automatic updates when application files are changed.
+
+### 5. Run frontend tests
+
+```bash
+npm test
+```
 
 ---
 
@@ -291,7 +346,7 @@ The Next.js development server supports automatic updates when application files
 
 The frontend is deployed on **Vercel**.
 
-**Production URL:** https://hospitalsystems.vercel.app
+**Production URL:** <https://hospitalsystems.vercel.app>
 
 ### Production configuration
 
@@ -311,12 +366,12 @@ After changing environment variables, redeploy the application for the changes t
 
 ### Deployment architecture
 
-| Component | Platform |
-|---|---|
-| Frontend | Vercel |
-| Backend API | Render |
-| Database | Neon PostgreSQL |
-| Source code | GitHub |
+| Component   | Platform        |
+| ----------- | --------------- |
+| Frontend    | Vercel          |
+| Backend API | Render          |
+| Database    | Neon PostgreSQL |
+| Source code | GitHub          |
 
 The frontend is deployed independently from the backend, allowing each application to be maintained and deployed separately.
 
@@ -342,7 +397,11 @@ frontend/
 │   │   └── ...
 │   │
 │   ├── lib/
-│   │   └── api.ts
+│   │   ├── api.ts
+│   │   ├── slots.ts
+│   │   ├── slots.test.ts
+│   │   ├── schedule.ts
+│   │   └── schedule.test.ts
 │   │
 │   └── ...
 │
@@ -353,7 +412,7 @@ frontend/
 └── README.md
 ```
 
-The structure separates application routes, reusable components and shared utilities.
+The structure separates application routes, reusable components, shared utilities and unit tests.
 
 ---
 
@@ -361,7 +420,8 @@ The structure separates application routes, reusable components and shared utili
 
 Potential areas for continued frontend development include:
 
-- [ ] Add comprehensive end-to-end tests.
+- [ ] Add component and page-level tests.
+- [ ] Add comprehensive end-to-end tests for critical hospital workflows.
 - [ ] Improve accessibility and keyboard navigation.
 - [ ] Add more detailed form validation and feedback.
 - [ ] Improve loading states and skeleton interfaces.
@@ -379,10 +439,10 @@ Potential areas for continued frontend development include:
 
 Software Engineering | Full-Stack Development
 
-- Portfolio: https://brianmuigai.vercel.app
-- LinkedIn: https://www.linkedin.com/in/brian-muigai/
-- GitHub: https://github.com/brian-labs
+- Portfolio: <https://brianmuigai.vercel.app>
+- LinkedIn: <https://www.linkedin.com/in/brian-muigai/>
+- GitHub: <https://github.com/brian-labs>
 
 ---
 
-*Part of the Hospital Management System full-stack project. Built with Next.js and TypeScript, integrated with a Spring Boot REST API.*
+_Part of the Hospital Management System full-stack project. Built with Next.js and TypeScript, integrated with a Spring Boot REST API._
