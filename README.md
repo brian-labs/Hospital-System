@@ -14,17 +14,18 @@ A full-stack hospital system: a Spring Boot REST API over a PostgreSQL schema, a
 
 ## Screenshots
 
-| Dashboard                                    | Doctor agenda                                      |
-| -------------------------------------------- | -------------------------------------------------- |
+| Dashboard | Doctor agenda |
+| --- | --- |
 | ![Dashboard](docs/screenshots/dashboard.png) | ![Doctor agenda](docs/screenshots/agenda-week.png) |
 
-| Rescheduling queue                                           | Weekly schedule                                         |
-| ------------------------------------------------------------ | ------------------------------------------------------- |
+| Rescheduling queue | Weekly schedule |
+| --- | --- |
 | ![Rescheduling queue](docs/screenshots/reschedule-queue.png) | ![Weekly schedule](docs/screenshots/schedule-hours.png) |
+
 
 ## Contents
 
-[Screenshots](#screenshots) · [Features](#features) · [Demo](#demo) · [Architecture](#architecture) · [Design decisions](#design-decisions) · [Security](#security-model) · [Run locally](#run-locally) · [Configuration](#configuration) · [Deployment](#deployment) · [Testing](#testing-and-ci) · [Limitations and roadmap](#limitations-and-roadmap)
+[Features](#features) · [Demo](#demo) · [Architecture](#architecture) · [Design decisions](#design-decisions) · [Security](#security-model) · [Run locally](#run-locally) · [Configuration](#configuration) · [Deployment](#deployment) · [Testing](#testing-and-ci) · [Limitations and roadmap](#limitations-and-roadmap)
 
 ## Features
 
@@ -81,7 +82,7 @@ The frontend uses the Next.js App Router. One `api()` helper attaches the token,
 
 ![Schema overview](docs/architecture/full.jpg)
 
-The schema has 53 tables across Identity, Outpatient, Inpatient, Pharmacy, Laboratory, Finance, HR and System. The API implements Identity, Security, HR, Patients, Outpatient and Finance. The full diagram is in [`docs/architecture/full.jpg`](docs/architecture/full.jpg).
+The schema has 52 tables across Identity, Outpatient, Inpatient, Pharmacy, Laboratory, Finance, HR and System. The API implements Identity, Security, HR, Patients, Outpatient and Finance. The full diagram is in [`docs/architecture/full.jpg`](docs/architecture/full.jpg).
 
 ## Design decisions
 
