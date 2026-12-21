@@ -139,7 +139,7 @@ The app is deployed on Vercel with the project's root directory set to `frontend
 
 ## License
 
-Released under the MIT License.
+Released under the [MIT License](LICENSE).
 
 ## Author
 
