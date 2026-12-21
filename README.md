@@ -86,8 +86,7 @@ Every failure, including authentication and authorisation failures, goes through
 
 The frontend uses the Next.js App Router. One `api()` helper attaches the token, unwraps the response envelope and turns failures into typed errors. See [`frontend/README.md`](frontend/README.md).
 
-[![Schema overview](https://raw.githubusercontent.com/brian-labs/Hospital-System/main/docs/architecture/erd-preview.jpg)](https://raw.githubusercontent.com/brian-labs/Hospital-System/main/docs/architecture/full.jpg)
-
+[![Schema overview](https://raw.githubusercontent.com/brian-labs/Hospital-System/main/docs/architecture/full.jpg)](https://raw.githubusercontent.com/brian-labs/Hospital-System/main/docs/architecture/full.jpg)
 _Click the diagram for the full-resolution version._
 
 The schema has 53 tables across Identity, Outpatient, Inpatient, Pharmacy, Laboratory, Finance, HR and System. The API implements Identity, Security, HR, Patients, Outpatient and Finance. The full-resolution diagram is [`docs/architecture/full.jpg`](docs/architecture/full.jpg), and the editable source is in `docs/architecture/`.
