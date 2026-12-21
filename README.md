@@ -137,6 +137,10 @@ The app is deployed on Vercel with the project's root directory set to `frontend
 - **Role changes apply at the next login,** because permissions are read from the token.
 - **Accessibility:** controls are labelled and keyboard-reachable, but the calendar has not been audited with a screen reader.
 
+## License
+
+Released under the MIT License.
+
 ## Author
 
 **Brian Muigai** · Software engineering, full-stack development
