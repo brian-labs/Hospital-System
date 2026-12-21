@@ -12,31 +12,34 @@ A full-stack hospital system: a Spring Boot REST API over a PostgreSQL schema, a
 
 > The API runs on a free Render instance that sleeps when idle. The first request after a quiet period can take 30–60 seconds while it wakes up.
 
+- **Concurrency-safe by design:** unique indexes and row locks stop double booking and overpayment.
+- **Rescheduling as a state machine:** doctor time off flags booked patients, and staff move them in one atomic step.
+- **Tested and shipped:** a 53-table schema, 20 migrations, 25 backend test classes and 25 frontend unit tests, CI, and a live deployment.
+
 ## Screenshots
 
-| Dashboard | Doctor agenda |
-| --- | --- |
+| Dashboard                                                                                                      | Doctor agenda                                                                                                        |
+| -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | ![Dashboard](https://raw.githubusercontent.com/brian-labs/Hospital-System/main/docs/screenshots/dashboard.png) | ![Doctor agenda](https://raw.githubusercontent.com/brian-labs/Hospital-System/main/docs/screenshots/agenda-week.png) |
 
-| Rescheduling queue | Working hours |
-| --- | --- |
-| ![Rescheduling queue](https://raw.githubusercontent.com/brian-labs/Hospital-System/main/docs/screenshots/reschedule-queue.png) | ![Working hours](https://raw.githubusercontent.com/brian-labs/Hospital-System/main/docs/screenshots/schedule-hours.png) |
-
+| Rescheduling queue                                                                                                             | Weekly schedule                                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| ![Rescheduling queue](https://raw.githubusercontent.com/brian-labs/Hospital-System/main/docs/screenshots/reschedule-queue.png) | ![Weekly schedule](https://raw.githubusercontent.com/brian-labs/Hospital-System/main/docs/screenshots/schedule-hours.png) |
 
 ## Contents
 
-[Features](#features) · [Demo](#demo) · [Architecture](#architecture) · [Design decisions](#design-decisions) · [Security](#security-model) · [Run locally](#run-locally) · [Configuration](#configuration) · [Deployment](#deployment) · [Testing](#testing-and-ci) · [Limitations and roadmap](#limitations-and-roadmap)
+[Screenshots](#screenshots) · [Features](#features) · [Demo](#demo) · [Architecture](#architecture) · [Design decisions](#design-decisions) · [Security](#security-model) · [Run locally](#run-locally) · [Configuration](#configuration) · [API](#api-highlights) · [Deployment](#deployment) · [Testing](#testing-and-ci) · [Limitations and roadmap](#limitations-and-roadmap)
 
 ## Features
 
-| Area               | What is built                                                                                                                                                                                                                                                                                        |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Front desk**     | Patient registration and search with generated MRNs. Book, check in, cancel and mark no-show. Bill a visit and take payment                                                                                                                                                                          |
-| **Clinical**       | Doctor directory, weekly working hours, a day and week calendar of each doctor's bookings, visit notes (recording one completes the appointment)                                                                                                                                                     |
-| **Rescheduling**   | Closing or removing a doctor's working block (it is set to Unavailable), or adding time off, flags booked patients as `RESCHEDULE_REQUIRED`. Reception or an admin moves them to a new slot or doctor. The old appointment is cancelled and linked to its replacement, with who moved it and when, and a history endpoint lists every move |
-| **Billing**        | Service catalog, invoices, partial and full payments by method, with a balance that cannot go negative                                                                                                                                                                                               |
-| **Administration** | Departments and department heads, staff, users, roles and editable role permissions                                                                                                                                                                                                                  |
-| **Access control** | Stateless JWT. Every endpoint declares the permission it needs, and the UI shows only what the signed-in user can use                                                                                                                                                                                |
+| Area               | What is built                                                                                                                                                                                                                                                                                                                |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Front desk**     | Patient registration and search with generated MRNs. Book, check in, cancel and mark no-show. Bill a visit and take payment                                                                                                                                                                                                  |
+| **Clinical**       | Doctor directory, weekly working hours, a day and week calendar of each doctor's bookings, visit notes (recording one completes the appointment)                                                                                                                                                                             |
+| **Rescheduling**   | Closing a doctor's working block (it becomes Unavailable), or adding time off, flags booked patients as `RESCHEDULE_REQUIRED`. Reception or an admin moves them to a new slot or doctor. The old appointment is cancelled and linked to its replacement, with who moved it and when, and a history endpoint lists every move |
+| **Billing**        | Service catalog, invoices, partial and full payments by method, with a balance that cannot go negative                                                                                                                                                                                                                       |
+| **Administration** | Departments and department heads, staff, users, roles and editable role permissions                                                                                                                                                                                                                                          |
+| **Access control** | Stateless JWT. Every endpoint declares the permission it needs, and the UI shows only what the signed-in user can use                                                                                                                                                                                                        |
 
 Pharmacy, laboratory, inpatient care and payroll exist in the schema and migrations but have no API or screens yet. See [Limitations and roadmap](#limitations-and-roadmap).
 
@@ -52,6 +55,8 @@ Sign in with one of these accounts. Each sees a different menu because the scree
 | `accountant` | `Demo123!`  | Accountant   | Invoices, payments, service catalog (no patient records) |
 
 **The rescheduling flow (about two minutes):**
+
+On the live site there are bookings to work with. On a fresh local demo database there are none yet: sign in as `reception` and book two or three patients with Dr Otieno first.
 
 1. As `admin`, open **Schedules**, choose a doctor who has bookings, and add **time off** for one of those days. The form says how many booked patients it will affect.
 2. The agenda hatches that day as "Away" and marks the patients **Needs reschedule**.
@@ -80,9 +85,11 @@ Every failure, including authentication and authorisation failures, goes through
 
 The frontend uses the Next.js App Router. One `api()` helper attaches the token, unwraps the response envelope and turns failures into typed errors. See [`frontend/README.md`](frontend/README.md).
 
-![Schema overview](docs/architecture/full.jpg)
+[![Schema overview](https://raw.githubusercontent.com/brian-labs/Hospital-System/main/docs/architecture/erd-preview.jpg)](https://raw.githubusercontent.com/brian-labs/Hospital-System/main/docs/architecture/full.jpg)
 
-The schema has 52 tables across Identity, Outpatient, Inpatient, Pharmacy, Laboratory, Finance, HR and System. The API implements Identity, Security, HR, Patients, Outpatient and Finance. The full diagram is in [`docs/architecture/full.jpg`](docs/architecture/full.jpg).
+_Click the diagram for the full-resolution version._
+
+The schema has 53 tables across Identity, Outpatient, Inpatient, Pharmacy, Laboratory, Finance, HR and System. The API implements Identity, Security, HR, Patients, Outpatient and Finance. The full-resolution diagram is [`docs/architecture/full.jpg`](docs/architecture/full.jpg), and the editable source is in `docs/architecture/`.
 
 ## Design decisions
 
@@ -141,7 +148,7 @@ Flyway applies all migrations on startup. The API is at <http://localhost:8080> 
 
 **2. Demo data (optional)**
 
-The `demo` profile loads sample patients, doctors, schedules and invoices from `src/main/resources/db/demo/R__demo_data.sql`. It uses a separate local database so your real one stays clean:
+The `demo` profile loads sample logins, five patients and a doctor with weekly working hours from `src/main/resources/db/demo/R__demo_data.sql`. It uses a separate local database so your real one stays clean:
 
 ```bash
 createdb hospital_demo
@@ -196,12 +203,7 @@ The full, interactive reference is the Swagger UI. The rescheduling endpoints:
 | API       | Render | Docker deployment from the root `Dockerfile` (multi-stage build, JRE-only runtime image) |
 | Database  | Neon   | PostgreSQL; use a JDBC URL with `sslmode=require`                                        |
 
-| Component   | Platform        |
-| ----------- | --------------- |
-| Frontend    | Vercel          |
-| Backend API | Render          |
-| Database    | Neon PostgreSQL |
-| Source code | GitHub          |
+Set the backend variables from the [table above](#configuration) in Render's environment settings. Flyway creates the schema on the first start.
 
 **Loading demo data into a hosted database.** The `demo` profile points at a local database, so do not enable it on Render. After the API has started once and created the schema, load the demo script directly:
 
@@ -214,55 +216,23 @@ Demo credentials are public and the data is fictional. Do not use them with real
 
 ## Testing and CI
 
-```text
-frontend/
-│
-├── public/
-│
-├── src/
-│   ├── app/
-│   │   ├── login/
-│   │   ├── dashboard/
-│   │   └── ...
-│   │
-│   ├── components/
-│   │   ├── ui/
-│   │   └── ...
-│   │
-│   ├── lib/
-│   │   ├── api.ts
-│   │   ├── slots.ts
-│   │   ├── slots.test.ts
-│   │   ├── schedule.ts
-│   │   └── schedule.test.ts
-│   │
-│   └── ...
-│
-├── .env.example
-├── package.json
-├── tsconfig.json
-├── next.config.ts
-└── README.md
+```bash
+./mvnw verify
 ```
 
-The structure separates application routes, reusable components, shared utilities and unit tests.
+The backend has 25 test classes. Repository and migration tests run against a real PostgreSQL instance, so constraints and migrations behave as they do in production. For example, one test asserts that the database rejects a duplicate username, and another that the rescheduling permission is granted to the right roles by its migration. Service rules, including the appointment state machine and the schedule-change logic, are unit-tested with Mockito. A security integration test checks that endpoints reject callers without the required permission.
 
-GitHub Actions runs two jobs on every push and pull request: the backend build and tests against a PostgreSQL service container, and the frontend install, lint and production build.
+GitHub Actions runs two jobs on every push and pull request: the backend build and tests against a PostgreSQL service container, and the frontend install, lint, unit tests and production build. The frontend has 25 unit tests (Vitest) for the scheduling logic that decides which times can be booked and which bookings a time-off block affects; run them with `npm test` in `frontend/`.
 
 ## Limitations and roadmap
 
 **Known limitations**
 
-- [ ] Add component and page-level tests.
-- [ ] Add comprehensive end-to-end tests for critical hospital workflows.
-- [ ] Improve accessibility and keyboard navigation.
-- [ ] Add more detailed form validation and feedback.
-- [ ] Improve loading states and skeleton interfaces.
-- [ ] Add automated UI regression testing.
-- [ ] Optimize large data tables and pagination.
-- [ ] Improve mobile and tablet usability.
-- [ ] Add more comprehensive frontend error monitoring.
-- [ ] Improve automated frontend build and deployment checks.
+- Removing a doctor's time off does not restore patients already marked "Needs reschedule"; they are rescheduled or cancelled.
+- Tests need a PostgreSQL instance from the environment. Testcontainers would make them self-contained.
+- The row locks are not yet covered by a test that fires simultaneous requests.
+- JWT signing keys come from configuration, and key rotation is not implemented.
+- The frontend tests cover only the scheduling logic. Components and pages are untested.
 
 **Roadmap**
 
@@ -281,10 +251,24 @@ GitHub Actions runs two jobs on every push and pull request: the backend build a
 
 ## Project structure
 
-- Portfolio: <https://brianmuigai.vercel.app>
-- LinkedIn: <https://www.linkedin.com/in/brian-muigai/>
-- GitHub: <https://github.com/brian-labs>
+```text
+Hospital-System/
+├── src/main/java/com/hospital_system/   API, one package per module
+├── src/main/resources/db/
+│   ├── migrations/                      Flyway migrations (V1 to V20)
+│   └── demo/                            repeatable demo data script
+├── src/test/                            unit, repository, migration and security tests
+├── frontend/                            Next.js application
+├── docs/architecture/                   ERD
+├── .github/workflows/ci.yml             CI pipeline
+└── Dockerfile                           API container image
+```
+
+## License
+
+Released under the [MIT License](LICENSE).
 
 ## Author
 
-_Part of the Hospital Management System full-stack project. Built with Next.js and TypeScript, integrated with a Spring Boot REST API._
+**Brian Muigai** · Software engineering, full-stack development
+[Portfolio](https://brianmuigai.vercel.app) · [LinkedIn](https://www.linkedin.com/in/brian-muigai/) · [GitHub](https://github.com/brian-labs)
