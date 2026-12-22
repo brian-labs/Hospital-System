@@ -56,13 +56,11 @@ Sign in with one of these accounts. Each sees a different menu because the scree
 
 **The rescheduling flow (about two minutes):**
 
-On the live site there are bookings to work with. On a fresh local demo database there are none yet: sign in as `reception` and book two or three patients with Dr Otieno first.
+Some bookings on the live site are already flagged because a doctor's time off affects them.
 
-1. As `admin`, open **Schedules**, choose a doctor who has bookings, and add **time off** for one of those days. The form says how many booked patients it will affect.
-2. The agenda hatches that day as "Away" and marks the patients **Needs reschedule**.
-3. Sign in as `reception`. The dashboard shows how many patients need a new time.
-4. Open the list and press **Reschedule**. The booking page hides times the doctor is away. Confirm a new slot.
-5. The appointments list now shows the original as "Moved to appointment #N".
+1. Sign in as `reception`. The dashboard shows how many patients need a new time.
+2. Open the list and press **Reschedule**. The booking page hides times the doctor is away. Confirm a new slot.
+3. The appointments list now shows the original as "Moved to appointment #N".
 
 ## Architecture
 
