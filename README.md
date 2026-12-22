@@ -50,7 +50,6 @@ Sign in with one of these accounts. Each sees a different menu because the scree
 
 | Username     | Password    | Role         | Can                                                      |
 | ------------ | ----------- | ------------ | -------------------------------------------------------- |
-| `admin`      | `Admin123!` | Admin        | Everything, including doctor time off and role editing   |
 | `reception`  | `Demo123!`  | Receptionist | Register, book, check in, bill, take payment, reschedule |
 | `dr.otieno`  | `Demo123!`  | Doctor       | View the agenda, record visit notes                      |
 | `accountant` | `Demo123!`  | Accountant   | Invoices, payments, service catalog (no patient records) |
